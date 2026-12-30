@@ -766,13 +766,18 @@ def test_audit_leaves_an_item_removed_elsewhere_unchanged(auth_client, db, user)
         name="Old Miso",
         item_type="condiment",
         expiry_date=date.today(),
+        location="fridge",
     )
-    item.remove("discarded")
     db.session.add(item)
+    db.session.commit()
+    auth_client.get("/audit?zone=fridge")
+    item.remove("discarded")  # in another tab, after the check showed it
     db.session.commit()
     removed_at = item.removed_at
 
-    auth_client.post("/audit/commit", data={"action": "used", "item_id": item.id})
+    auth_client.post(
+        "/audit/commit", data={"action": "used", "item_id": item.id, "zone": "fridge"}
+    )
 
     db.session.refresh(item)
     assert (item.removal_reason, item.removed_at) == ("discarded", removed_at)
@@ -900,5 +905,36 @@ def test_a_zone_can_be_checked_again_after_it_is_finished(auth_client, db, user)
         queue = session["audit_queue"]
     assert page.status_code == 200 and set(queue) == {first.id, second.id}
     for each in (first, second):
+        db.session.delete(each)
+    db.session.commit()
+
+
+def test_a_double_tap_in_the_check_does_not_skip_the_next_item(auth_client, db, user):
+    items = [
+        Item(
+            user_id=user.id,
+            name=name,
+            item_type="sauce",
+            expiry_date=date.today(),
+            location="cupboard",
+        )
+        for name in ("A", "B", "C")
+    ]
+    db.session.add_all(items)
+    db.session.commit()
+    auth_client.get("/audit?zone=cupboard")
+    with auth_client.session_transaction() as session:
+        first_id = session["audit_queue"][0]
+
+    for _ in range(2):
+        auth_client.post(
+            "/audit/commit",
+            data={"action": "used", "item_id": first_id, "zone": "cupboard"},
+        )
+
+    with auth_client.session_transaction() as session:
+        assert session["audit_idx"] == 1
+        assert session["audit_stats"]["skipped"] == 0
+    for each in items:
         db.session.delete(each)
     db.session.commit()

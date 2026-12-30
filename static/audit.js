@@ -5,7 +5,10 @@
   const form = document.getElementById('audit-form');
   const moveDialog = document.getElementById('move-dialog');
 
+  let submitting = false;
   function submitAudit(action, opts) {
+    if (submitting) return;
+    submitting = true;
     const exits = {
       checkin: 'translateX(130%) rotate(8deg)',
       used:    'translateX(130%) rotate(8deg)',

@@ -147,6 +147,12 @@ def audit_commit():
     if action == "relocate" and len(new_location) > ITEM_TEXT_LIMITS["location"]:
         abort(400)
 
+    queue = flask_session.get("audit_queue", [])
+    idx = flask_session.get("audit_idx", 0)
+    if idx >= len(queue) or item_id_str != str(queue[idx]):
+        # a repeat for a card already done, such as a double tap, leaves the current card
+        return redirect(url_for("perishables.audit", zone=zone))
+
     if action != "skip" and item_id_str.isdigit():
         item = Item.query.filter_by(
             id=int(item_id_str), user_id=current_user.id
@@ -159,17 +165,13 @@ def audit_commit():
             )
             db.session.commit()
 
-    stats = flask_session.get(
-        "audit_stats",
-        {"checkin": 0, "used": 0, "relocate": 0, "discard": 0, "skipped": 0},
-    )
+    stats = flask_session.get("audit_stats", _empty_audit_stats())
     key = "skipped" if action == "skip" else action
     stats[key] = stats.get(key, 0) + 1
     flask_session["audit_stats"] = stats
 
-    idx = flask_session.get("audit_idx", 0) + 1
+    idx += 1
     flask_session["audit_idx"] = idx
-    queue = flask_session.get("audit_queue", [])
 
     if idx >= len(queue):
         return redirect(url_for("perishables.audit", zone=zone, done=1))
