@@ -533,3 +533,29 @@ def test_recognition_sees_a_portrait_phone_photo_upright():
 
     resized = Image.open(io.BytesIO(_resize_image(make_sideways_phone_jpeg())))
     assert resized.size[1] > resized.size[0]
+
+
+def test_deleting_one_items_photo_keeps_the_same_picture_on_another(
+    auth_client, db, user, item
+):
+    other = Item(
+        user_id=user.id, name="Second jar", item_type="sauce", expiry_date=future_date()
+    )
+    db.session.add(other)
+    db.session.commit()
+    picture = make_jpeg_bytes((10, 20, 30))
+    for each in (item, other):
+        auth_client.post(
+            f"/items/{each.id}/photos/add",
+            data={"photos": (io.BytesIO(picture), "jar.jpg")},
+            content_type="multipart/form-data",
+        )
+    first = ItemPhoto.query.filter_by(item_id=item.id).one()
+    second = ItemPhoto.query.filter_by(item_id=other.id).one()
+    assert first.photo_path == second.photo_path
+
+    auth_client.post(f"/items/{item.id}/photos/{first.id}/delete")
+
+    assert auth_client.get(f"/photo/{second.id}").status_code == 200
+    db.session.delete(other)
+    db.session.commit()

@@ -97,7 +97,15 @@ def delete_photo(item_id, photo_id):
     item = Item.owned_or_404(item_id, current_user.id)
     photo = ItemPhoto.query.filter_by(id=photo_id, item_id=item.id).first_or_404()
 
-    delete_photo_file(photo.photo_path)
+    # the same picture saved for two items is one file, so keep it while another photo uses it
+    shared = (
+        ItemPhoto.query.filter(
+            ItemPhoto.photo_path == photo.photo_path, ItemPhoto.id != photo.id
+        ).count()
+        > 0
+    )
+    if not shared:
+        delete_photo_file(photo.photo_path)
 
     db.session.delete(photo)
     remaining = (
