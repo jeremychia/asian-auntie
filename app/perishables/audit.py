@@ -147,8 +147,12 @@ def audit_commit():
         abort(400)
 
     if action != "skip" and item_id_str.isdigit():
-        item_id = int(item_id_str)
-        item = Item.query.filter_by(id=item_id, user_id=current_user.id).first_or_404()
+        item = Item.query.filter_by(
+            id=int(item_id_str), user_id=current_user.id
+        ).first_or_404()
+        if item.removed_at is not None:
+            action = "skip"  # removed elsewhere, for example in another tab
+    if action != "skip" and item_id_str.isdigit():
         now = datetime.now(timezone.utc)
         if action == "checkin":
             item.last_checked_at = now

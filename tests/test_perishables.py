@@ -736,3 +736,23 @@ def test_photo_step_fills_the_confirm_card_from_recognition(auth_client, monkeyp
 
     assert r.status_code == 200
     assert b'value="Fish sauce"' in r.data
+
+
+def test_audit_leaves_an_item_removed_elsewhere_unchanged(auth_client, db, user):
+    item = Item(
+        user_id=user.id,
+        name="Old Miso",
+        item_type="condiment",
+        expiry_date=date.today(),
+    )
+    item.remove("discarded")
+    db.session.add(item)
+    db.session.commit()
+    removed_at = item.removed_at
+
+    auth_client.post("/audit/commit", data={"action": "used", "item_id": item.id})
+
+    db.session.refresh(item)
+    assert (item.removal_reason, item.removed_at) == ("discarded", removed_at)
+    db.session.delete(item)
+    db.session.commit()
