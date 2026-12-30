@@ -1,10 +1,7 @@
 import json
-import hashlib
 from collections import defaultdict, OrderedDict
 from datetime import datetime, timezone, date, timedelta
 from urllib.parse import urlparse
-from io import BytesIO
-from PIL import Image
 from flask import (
     Blueprint,
     abort,
@@ -17,12 +14,11 @@ from flask import (
     session as flask_session,
 )
 from flask_login import login_required, current_user
-from werkzeug.utils import secure_filename
 
 from app.extensions import db, limiter
 from app.integrations import open_food_facts as off
-from app.models import Item, ItemPhoto
-from app.storage import delete_photo_file, save_photo_file
+from app.models import Item
+from app.photos.files import attach_photos, owned_photos, save_compressed, save_uploads
 from app.domain.items import ITEM_TYPE_VALUES
 from app.perishables.forms import (
     AddItemForm,
@@ -43,31 +39,6 @@ def _safe_next(url):
     return url if (url and not parsed.netloc and url.startswith("/")) else None
 
 
-def _owned_photos(photo_data: list) -> list[dict]:
-    """Keep only this user's uploads and Open Food Facts images; the list comes back from the browser."""
-    own_prefix = f"users/{current_user.id}/"
-    owned = []
-    for photo in photo_data:
-        path = photo.get("path") if isinstance(photo, dict) else None
-        if not isinstance(path, str):
-            continue
-        if (path.startswith(own_prefix) and ".." not in path) or off.is_image_url(path):
-            owned.append(photo)
-        else:
-            logger.warning("photo_path_rejected", user_id=current_user.id)
-    return owned
-
-
-def _get_user_item(item_id: int, include_removed: bool = False):
-    """Fetch an active item owned by the current user, or 404."""
-    query = Item.query.filter_by(id=item_id, user_id=current_user.id)
-    if not include_removed:
-        query = query.filter(Item.removed_at.is_(None))
-    else:
-        query = query.filter(Item.removed_at.isnot(None))
-    return query.first_or_404()
-
-
 # Default shelf life by item type (days), used when recognition has no printed date
 _SHELF_LIFE_DEFAULTS = {
     "produce": 5,
@@ -82,61 +53,6 @@ _SHELF_LIFE_DEFAULTS = {
     "other": 90,
     "unknown": 90,
 }
-
-
-def _save_photo_bytes(image_bytes: bytes, original_filename: str) -> str:
-    """Compress and save image bytes to the upload folder, return the unique filename.
-
-    Target: keep files under 100KB to optimize storage and bandwidth.
-    """
-    max_size_kb = 100
-    quality = 85
-
-    try:
-        img = Image.open(BytesIO(image_bytes))
-        if img.mode in ("RGBA", "LA", "P"):
-            img = img.convert("RGB")
-
-        compressed_buffer = BytesIO()
-        img.save(compressed_buffer, format="JPEG", quality=quality, optimize=True)
-        compressed_bytes = compressed_buffer.getvalue()
-
-        while len(compressed_bytes) > max_size_kb * 1024 and quality > 50:
-            quality -= 5
-            compressed_buffer = BytesIO()
-            img.save(compressed_buffer, format="JPEG", quality=quality, optimize=True)
-            compressed_bytes = compressed_buffer.getvalue()
-    except Exception:
-        compressed_bytes = image_bytes
-
-    filename = secure_filename(original_filename) or "photo.jpg"
-    if not filename.lower().endswith((".jpg", ".jpeg")):
-        filename = (
-            filename.rsplit(".", 1)[0] + ".jpg"
-            if "." in filename
-            else filename + ".jpg"
-        )
-
-    content_hash = hashlib.sha256(compressed_bytes).hexdigest()[:16]
-    unique_name = f"users/{current_user.id}/{content_hash}_{filename}"
-
-    return save_photo_file(compressed_bytes, unique_name)
-
-
-def _save_item_photos(item_id: int, photo_data: list[dict]) -> None:
-    """Create ItemPhoto records from a list of {path, type} dicts."""
-    for i, pd in enumerate(photo_data):
-        photo_type = pd.get("type", "appearance")
-        if photo_type not in ItemPhoto.VALID_TYPES:
-            photo_type = "appearance"
-        db.session.add(
-            ItemPhoto(
-                item_id=item_id,
-                photo_path=pd["path"],
-                photo_type=photo_type,
-                display_order=i,
-            )
-        )
 
 
 @perishables_bp.route("/items/barcode_lookup", methods=["POST"])
@@ -169,7 +85,7 @@ def barcode_lookup():
     if image_url and off.is_image_url(image_url):
         try:
             image_bytes, _ = off.fetch_image(image_url)
-            image_path = _save_photo_bytes(image_bytes, f"{barcode}.jpg")
+            image_path = save_compressed(image_bytes, f"{barcode}.jpg")
         except Exception:
             image_path = image_url
 
@@ -367,28 +283,7 @@ def add_item():
 
         logger.info("add_item_photo_start", num_files=len(photo_files))
 
-        saved_photos = []  # list of {"path": str, "type": str, "bytes": bytes}
-        for i, photo_file in enumerate(photo_files):
-            if not (photo_file and photo_file.filename):
-                logger.info("add_item_photo_skip", idx=i, reason="no_file_or_filename")
-                continue
-            image_bytes = photo_file.read()
-            if not image_bytes:
-                logger.info("add_item_photo_skip", idx=i, reason="empty_bytes")
-                continue
-            photo_type = photo_types[i] if i < len(photo_types) else "appearance"
-            if photo_type not in ItemPhoto.VALID_TYPES:
-                photo_type = "appearance"
-            path = _save_photo_bytes(image_bytes, photo_file.filename)
-            saved_photos.append(
-                {"path": path, "type": photo_type, "bytes": image_bytes}
-            )
-            logger.info(
-                "add_item_photo_saved",
-                idx=i,
-                photo_type=photo_type,
-                size_bytes=len(image_bytes),
-            )
+        saved_photos = save_uploads(photo_files, photo_types)
 
         logger.info("add_item_photo_saved_count", count=len(saved_photos))
 
@@ -568,27 +463,13 @@ def add_item():
                 photo_data = []
             if not isinstance(photo_data, list):
                 photo_data = []
-            photo_data = _owned_photos(photo_data)
+            photo_data = owned_photos(photo_data)
 
-            confirm_photo_files = request.files.getlist("confirm_photos")
-            confirm_photo_types = request.form.getlist("confirm_photo_types")
-            for i, photo_file in enumerate(confirm_photo_files):
-                if not (photo_file and photo_file.filename):
-                    continue
-                image_bytes = photo_file.read()
-                if not image_bytes:
-                    continue
-                photo_type = (
-                    confirm_photo_types[i]
-                    if i < len(confirm_photo_types)
-                    else "appearance"
-                )
-                if photo_type not in ItemPhoto.VALID_TYPES:
-                    photo_type = "appearance"
-                path = _save_photo_bytes(image_bytes, photo_file.filename)
-                photo_data.append({"path": path, "type": photo_type})
-
-            _save_item_photos(item.id, photo_data)
+            photo_data += save_uploads(
+                request.files.getlist("confirm_photos"),
+                request.form.getlist("confirm_photo_types"),
+            )
+            attach_photos(item, photo_data)
             db.session.commit()
 
             logger.info(
@@ -644,17 +525,8 @@ def add_item():
             db.session.add(item)
             db.session.flush()
 
-            manual_photo_files = request.files.getlist("manual_photos")
-            manual_photo_data = []
-            for photo_file in manual_photo_files:
-                if not (photo_file and photo_file.filename):
-                    continue
-                image_bytes = photo_file.read()
-                if not image_bytes:
-                    continue
-                path = _save_photo_bytes(image_bytes, photo_file.filename)
-                manual_photo_data.append({"path": path, "type": "appearance"})
-            _save_item_photos(item.id, manual_photo_data)
+            manual_photo_data = save_uploads(request.files.getlist("manual_photos"))
+            attach_photos(item, manual_photo_data)
             db.session.commit()
 
             logger.info(
@@ -701,7 +573,7 @@ def _parse_tags(labels_tags_json: str | None) -> list[str]:
 @perishables_bp.route("/items/<int:item_id>")
 @login_required
 def item_detail(item_id):
-    item = _get_user_item(item_id)
+    item = Item.owned_or_404(item_id, current_user.id)
     today = date.today()
     return render_template(
         "perishables/item_detail.html",
@@ -716,7 +588,7 @@ def item_detail(item_id):
 @perishables_bp.route("/items/<int:item_id>/fragment")
 @login_required
 def item_fragment(item_id):
-    item = _get_user_item(item_id)
+    item = Item.owned_or_404(item_id, current_user.id)
     today = date.today()
     return render_template(
         "perishables/item_fragment.html",
@@ -728,7 +600,7 @@ def item_fragment(item_id):
 @perishables_bp.route("/items/<int:item_id>/edit", methods=["GET"])
 @login_required
 def edit_item(item_id):
-    item = _get_user_item(item_id)
+    item = Item.owned_or_404(item_id, current_user.id)
     today = date.today()
     return render_template(
         "perishables/item_detail.html",
@@ -744,7 +616,7 @@ def edit_item(item_id):
 @perishables_bp.route("/items/<int:item_id>/location", methods=["POST"])
 @login_required
 def update_location(item_id):
-    item = _get_user_item(item_id)
+    item = Item.owned_or_404(item_id, current_user.id)
     new_location = request.form.get("location", "").strip().lower()
     wants_json = request.headers.get("Accept") == "application/json"
     if len(new_location) > 32:
@@ -788,7 +660,7 @@ _VALID_QUANTITY_STATES = {"full", "three_quarters", "half", "nearly_gone"}
 @perishables_bp.route("/items/<int:item_id>/quantity", methods=["POST"])
 @login_required
 def update_quantity_state(item_id):
-    item = _get_user_item(item_id)
+    item = Item.owned_or_404(item_id, current_user.id)
     new_state = request.form.get("quantity_state", "").strip()
     if new_state not in _VALID_QUANTITY_STATES:
         flash("Invalid quantity state.", "error")
@@ -804,7 +676,7 @@ def update_quantity_state(item_id):
 @perishables_bp.route("/items/<int:item_id>/edit", methods=["POST"])
 @login_required
 def update_item(item_id):
-    item = _get_user_item(item_id)
+    item = Item.owned_or_404(item_id, current_user.id)
     new_name = request.form.get("name", "").strip()
     new_expiry = request.form.get("expiry_date", "").strip()
     new_item_type = request.form.get("item_type", "").strip()
@@ -863,93 +735,10 @@ def update_item(item_id):
     )
 
 
-@perishables_bp.route(
-    "/items/<int:item_id>/photos/<int:photo_id>/type", methods=["POST"]
-)
-@login_required
-def update_photo_type(item_id, photo_id):
-    item = _get_user_item(item_id)
-    photo = ItemPhoto.query.filter_by(id=photo_id, item_id=item.id).first_or_404()
-    new_type = request.form.get("photo_type", "appearance")
-    if new_type not in ItemPhoto.VALID_TYPES:
-        new_type = "appearance"
-    photo.photo_type = new_type
-    db.session.commit()
-    return redirect(url_for("perishables.edit_photos", item_id=item_id))
-
-
-@perishables_bp.route("/items/<int:item_id>/photos", methods=["GET"])
-@login_required
-def edit_photos(item_id):
-    item = _get_user_item(item_id)
-    return render_template("perishables/edit_photos.html", item=item)
-
-
-@perishables_bp.route("/items/<int:item_id>/photos/add", methods=["POST"])
-@login_required
-def add_photo(item_id):
-    item = _get_user_item(item_id)
-    photo_files = request.files.getlist("photos")
-    photo_types = request.form.getlist("photo_types")
-    next_order = len(item.photos)
-    added = 0
-    for i, pf in enumerate(photo_files):
-        if not (pf and pf.filename):
-            continue
-        image_bytes = pf.read()
-        if not image_bytes:
-            continue
-        photo_type = photo_types[i] if i < len(photo_types) else "appearance"
-        if photo_type not in ItemPhoto.VALID_TYPES:
-            photo_type = "appearance"
-        path = _save_photo_bytes(image_bytes, pf.filename)
-        db.session.add(
-            ItemPhoto(
-                item_id=item.id,
-                photo_path=path,
-                photo_type=photo_type,
-                display_order=next_order + added,
-            )
-        )
-        added += 1
-    if added:
-        db.session.commit()
-        logger.info(
-            "photo_added", user_id=current_user.id, item_id=item.id, count=added
-        )
-    return redirect(url_for("perishables.edit_photos", item_id=item_id))
-
-
-@perishables_bp.route(
-    "/items/<int:item_id>/photos/<int:photo_id>/delete", methods=["POST"]
-)
-@login_required
-def delete_photo(item_id, photo_id):
-    item = _get_user_item(item_id)
-    photo = ItemPhoto.query.filter_by(id=photo_id, item_id=item.id).first_or_404()
-
-    delete_photo_file(photo.photo_path)
-
-    db.session.delete(photo)
-    remaining = (
-        ItemPhoto.query.filter_by(item_id=item.id)
-        .filter(ItemPhoto.id != photo_id)
-        .order_by(ItemPhoto.display_order)
-        .all()
-    )
-    for idx, p in enumerate(remaining):
-        p.display_order = idx
-    db.session.commit()
-    logger.info(
-        "photo_deleted", user_id=current_user.id, item_id=item.id, photo_id=photo_id
-    )
-    return redirect(url_for("perishables.edit_photos", item_id=item_id))
-
-
 @perishables_bp.route("/items/<int:item_id>/use", methods=["POST"])
 @login_required
 def mark_used(item_id):
-    item = _get_user_item(item_id)
+    item = Item.owned_or_404(item_id, current_user.id)
     item_name = item.name
     item_expiry = item.expiry_date.strftime("%-d %b")
     item.remove("used")
@@ -973,7 +762,7 @@ def mark_used(item_id):
 @perishables_bp.route("/items/<int:item_id>/undo", methods=["POST"])
 @login_required
 def undo_use(item_id):
-    item = _get_user_item(item_id, include_removed=True)
+    item = Item.owned_or_404(item_id, current_user.id, removed=True)
     item.restore()
     db.session.commit()
     logger.info(
@@ -989,7 +778,7 @@ def undo_use(item_id):
 @perishables_bp.route("/items/<int:item_id>/remove", methods=["POST"])
 @login_required
 def remove_item(item_id):
-    item = _get_user_item(item_id)
+    item = Item.owned_or_404(item_id, current_user.id)
     reason = request.form.get("reason", "unwanted")
     if reason not in ("discarded", "unwanted", "mistake"):
         reason = "unwanted"
@@ -1038,7 +827,7 @@ _VALID_BULK_ACTIONS = {"used", "discard", "checkin", "relocate"}
 @perishables_bp.route("/items/<int:item_id>/type", methods=["POST"])
 @login_required
 def update_type(item_id):
-    item = _get_user_item(item_id)
+    item = Item.owned_or_404(item_id, current_user.id)
     new_type = request.form.get("item_type", "").strip()
     if new_type not in ITEM_TYPE_VALUES:
         return jsonify({"ok": False, "error": "Invalid type."}), 400
@@ -1050,7 +839,7 @@ def update_type(item_id):
 @perishables_bp.route("/items/<int:item_id>/frequency", methods=["POST"])
 @login_required
 def update_frequency(item_id):
-    item = _get_user_item(item_id)
+    item = Item.owned_or_404(item_id, current_user.id)
     freq = request.form.get("usage_frequency", "").strip()
     item.usage_frequency = freq if freq in _VALID_FREQUENCIES else None
     db.session.commit()

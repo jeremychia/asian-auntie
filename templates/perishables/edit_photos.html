@@ -22,7 +22,7 @@
 
       {# Editable type — auto-submits on change #}
       <form method="post"
-            action="{{ url_for('perishables.update_photo_type', item_id=item.id, photo_id=photo.id) }}"
+            action="{{ url_for('photos.update_photo_type', item_id=item.id, photo_id=photo.id) }}"
             class="ep-cell__type-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <select name="photo_type" class="ep-cell__type-select" onchange="this.form.submit()"
@@ -36,7 +36,7 @@
       </form>
 
       <form method="post"
-            action="{{ url_for('perishables.delete_photo', item_id=item.id, photo_id=photo.id) }}"
+            action="{{ url_for('photos.delete_photo', item_id=item.id, photo_id=photo.id) }}"
             class="ep-cell__del-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <button type="submit" class="ep-cell__del" aria-label="Delete photo">
@@ -118,7 +118,7 @@
 
   {# Camera capture form — submitted programmatically #}
   <form method="post"
-        action="{{ url_for('perishables.add_photo', item_id=item.id) }}"
+        action="{{ url_for('photos.add_photo', item_id=item.id) }}"
         enctype="multipart/form-data"
         id="ep-camera-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
@@ -128,7 +128,7 @@
 
   {# File picker form — submitted programmatically #}
   <form method="post"
-        action="{{ url_for('perishables.add_photo', item_id=item.id) }}"
+        action="{{ url_for('photos.add_photo', item_id=item.id) }}"
         enctype="multipart/form-data"
         id="ep-upload-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />

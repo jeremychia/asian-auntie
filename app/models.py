@@ -125,6 +125,16 @@ class Item(db.Model):
         cascade="all, delete-orphan",
     )
 
+    @classmethod
+    def owned_or_404(cls, item_id: int, user_id: int, removed: bool = False):
+        """The user's item, in the pantry by default or already removed when removed=True."""
+        query = cls.query.filter_by(id=item_id, user_id=user_id)
+        if removed:
+            query = query.filter(cls.removed_at.isnot(None))
+        else:
+            query = query.filter(cls.removed_at.is_(None))
+        return query.first_or_404()
+
     @property
     def is_active(self):
         return self.removed_at is None

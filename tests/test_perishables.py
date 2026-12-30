@@ -689,3 +689,16 @@ def test_move_group_requires_login(client, item):
         json={"item_ids": [item.id], "location": "fridge"},
     )
     assert r.status_code in (302, 401)
+
+
+def test_barcode_confirm_shows_the_stored_photo(auth_client, user):
+    r = auth_client.post(
+        "/items/add",
+        data={
+            "step": "barcode_confirm",
+            "name": "Kecap Manis",
+            "off_image_path": f"users/{user.id}/abc_front.jpg",
+        },
+    )
+    assert r.status_code == 200
+    assert f"/uploads/users/{user.id}/abc_front.jpg".encode() in r.data
