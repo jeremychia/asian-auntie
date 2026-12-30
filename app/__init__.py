@@ -120,7 +120,7 @@ def create_app():
     # Register blueprints
     from app.main.routes import main_bp
     from app.auth.routes import auth_bp
-    from app.perishables.routes import perishables_bp
+    from app.perishables import perishables_bp
     from app.recipes.routes import recipes_bp
     from app.api.auth import api_auth_bp
     from app.api.items import api_items_bp
