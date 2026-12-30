@@ -491,3 +491,45 @@ def test_item_display_photo_prefers_appearance(db, item):
     db.session.delete(barcode_p)
     db.session.delete(appear_p)
     db.session.commit()
+
+
+def make_sideways_phone_jpeg(size=(400, 200)) -> bytes:
+    """Pixels stored landscape with an orientation tag saying turn 90 degrees, as phones do."""
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    buf = io.BytesIO()
+    Image.new("RGB", size, "red").save(buf, format="JPEG", exif=exif)
+    return buf.getvalue()
+
+
+def _upload_and_open(auth_client, app, item, image_bytes, filename="photo.jpg"):
+    auth_client.post(
+        f"/items/{item.id}/photos/add",
+        data={"photos": (io.BytesIO(image_bytes), filename)},
+        content_type="multipart/form-data",
+    )
+    photos = ItemPhoto.query.filter_by(item_id=item.id).all()
+    if not photos:
+        return None
+    return Image.open(os.path.join(app.config["UPLOAD_FOLDER"], photos[0].photo_path))
+
+
+def test_upload_keeps_a_portrait_phone_photo_upright(auth_client, db, item, app):
+    saved = _upload_and_open(auth_client, app, item, make_sideways_phone_jpeg())
+    assert saved.size == (200, 400)
+
+
+def test_upload_shrinks_a_full_size_phone_photo(auth_client, db, item, app):
+    saved = _upload_and_open(auth_client, app, item, make_jpeg_bytes(size=(4032, 3024)))
+    assert max(saved.size) == 1280
+
+
+def test_upload_that_is_not_a_picture_is_not_stored(auth_client, db, item, app):
+    assert _upload_and_open(auth_client, app, item, b"<html>hi</html>") is None
+
+
+def test_recognition_sees_a_portrait_phone_photo_upright():
+    from app.recognition.service import _resize_image
+
+    resized = Image.open(io.BytesIO(_resize_image(make_sideways_phone_jpeg())))
+    assert resized.size[1] > resized.size[0]
