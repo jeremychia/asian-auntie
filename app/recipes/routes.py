@@ -10,10 +10,10 @@ from app.logging_config import get_logger
 from app.recipes.data import RECIPES
 from pantry_core.items import PANTRY_ITEMS
 from app.recipes.search import (
-    score_recipe,
-    parse_cook_time,
-    candidate_recipe_indices,
     _RECIPE_ID_TO_IDX,
+    find_recipes,
+    score_recipe,
+    sort_recipes,
 )
 
 recipes_bp = Blueprint("recipes", __name__)
@@ -112,99 +112,28 @@ PAGE_SIZE = 10
 @login_required
 def search():
     data = request.get_json(silent=True) or {}
-    ingredients: list[str] = [str(i).strip() for i in data.get("ingredients", []) if i]
-    page: int = max(1, int(data.get("page", 1)))
-    show_all: bool = bool(data.get("show_all", False))
-    sort_param: str = str(data.get("sort", "match")).strip()
-    cuisines: list[str] = [str(c).strip() for c in data.get("cuisines", []) if c]
-    website: str = str(data.get("website", "")).strip()
-    cook_time_min: int = int(data.get("cook_time_min", 0))
-    cook_time_max: int = int(data.get("cook_time_max", 120))
-    title: str = str(data.get("title", "")).strip().lower()
-
-    # Parse sort parameter (e.g., "quick_rev" -> sort="quick", reverse=True)
-    sort_reverse = sort_param.endswith("_rev")
-    sort = sort_param.replace("_rev", "")
-
-    if not ingredients and not title:
-        return jsonify({"results": [], "total": 0, "has_more": False})
-
-    # Title search scans the full catalog; ingredient-only search uses the index.
-    if title:
-        candidates: range | set = range(len(RECIPES))
-    else:
-        candidates = candidate_recipe_indices(ingredients)
-
-    results = []
-    for idx in candidates:
-        recipe = RECIPES[idx]
-        # Apply title filter
-        if title and title not in recipe.get("name", "").lower():
-            continue
-        # Apply cuisine filter
-        if cuisines and recipe.get("cuisine", "") not in cuisines:
-            continue
-        # Apply website filter
-        if website and recipe.get("source", "") != website:
-            continue
-        # Apply cooking time filter
-        recipe_time_mins = parse_cook_time(recipe.get("cook_time", ""))
-        if recipe_time_mins is not None:
-            if recipe_time_mins < cook_time_min or recipe_time_mins > cook_time_max:
-                continue
-
-        if ingredients:
-            scored = score_recipe(recipe, idx, ingredients)
-            if scored:
-                results.append(scored)
-            elif title:
-                # Title matched but ingredients don't overlap — include at 0% so
-                # the user can see the recipe exists, just needs different pantry items.
-                norm_ings = recipe.get("normalized_ingredients") or recipe.get(
-                    "ingredients", []
-                )
-                results.append(
-                    {
-                        **recipe,
-                        "match_pct": 0,
-                        "matched_count": 0,
-                        "total_count": len(norm_ings),
-                        "matched": [],
-                        "missing": norm_ings,
-                    }
-                )
-        else:
-            norm_ings = recipe.get("normalized_ingredients") or recipe.get(
-                "ingredients", []
-            )
-            results.append(
-                {
-                    **recipe,
-                    "match_pct": 0,
-                    "matched_count": 0,
-                    "total_count": len(norm_ings),
-                    "matched": [],
-                    "missing": [],
-                }
-            )
-
-    # Apply sort strategy
-    if sort == "quick":
-        results.sort(
-            key=lambda r: (
-                parse_cook_time(r.get("cook_time", "")) or 999,
-                -r["match_pct"],
-            ),
-            reverse=sort_reverse,
+    try:
+        page = max(1, int(data.get("page", 1)))
+        cook_time_min = int(data.get("cook_time_min", 0))
+        cook_time_max = int(data.get("cook_time_max", 120))
+    except (TypeError, ValueError):
+        return (
+            jsonify({"error": "page, cook_time_min and cook_time_max must be numbers"}),
+            422,
         )
-    elif sort == "simple":
-        results.sort(
-            key=lambda r: (r["total_count"], -r["match_pct"]), reverse=sort_reverse
-        )
-    else:  # match (default)
-        results.sort(
-            key=lambda r: (-r["match_pct"], r["total_count"]), reverse=sort_reverse
-        )
+    ingredients = [str(i).strip() for i in data.get("ingredients", []) if i]
+    show_all = bool(data.get("show_all", False))
+    results = sort_recipes(
+        find_recipes(
+            ingredients,
+            title=str(data.get("title", "")).strip().lower(),
+            cuisines=[str(c).strip() for c in data.get("cuisines", []) if c],
+            website=str(data.get("website", "")).strip(),
+            cook_time_min=cook_time_min,
+            cook_time_max=cook_time_max,
+        ),
+        str(data.get("sort", "match")).strip(),
+    )
 
     total = len(results)
     if show_all:

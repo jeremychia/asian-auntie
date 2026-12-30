@@ -396,3 +396,41 @@ def test_score_recipe_matched_are_normalized_names_not_raw(patched_recipes):
     assert "sesame oil" not in result["matched"]
     assert not any("old ginger" in m for m in result["matched"])
     assert not any("cut into" in m for m in result["matched"])
+
+
+def test_find_recipes_keeps_cook_times_within_range_and_unknown_times(monkeypatch):
+    import app.recipes.search as search_mod
+    from app.recipes.search import find_recipes
+
+    monkeypatch.setattr(
+        search_mod,
+        "RECIPES",
+        [
+            {"name": "Soup at the limit", "cook_time": "30 min"},
+            {"name": "Soup too slow", "cook_time": "45 min"},
+            {"name": "Soup with no time", "cook_time": ""},
+            {"name": "Stew", "cook_time": "10 min"},
+        ],
+    )
+    found = find_recipes([], title="soup", cook_time_max=30)
+    assert [recipe["name"] for recipe in found] == [
+        "Soup at the limit",
+        "Soup with no time",
+    ]
+
+
+def test_sort_recipes_reverses_and_falls_back_to_best_match():
+    from app.recipes.search import sort_recipes
+
+    weak = {"match_pct": 50, "total_count": 3}
+    strong = {"match_pct": 90, "total_count": 5}
+    assert sort_recipes([weak, strong], "match") == [strong, weak]
+    assert sort_recipes([weak, strong], "match_rev") == [weak, strong]
+    assert sort_recipes([weak, strong], "not-a-sort") == [strong, weak]
+
+
+def test_recipes_search_rejects_a_page_that_is_not_a_number(auth_client):
+    r = auth_client.post(
+        "/recipes/search", json={"ingredients": ["Garlic"], "page": "two"}
+    )
+    assert r.status_code == 422
