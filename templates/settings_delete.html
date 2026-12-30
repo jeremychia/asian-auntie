@@ -68,11 +68,5 @@
 
 </div>
 
-<script>
-const confirmInput = document.getElementById('confirm-input');
-const deleteBtn = document.getElementById('delete-btn');
-confirmInput.addEventListener('input', () => {
-  deleteBtn.disabled = confirmInput.value !== 'DELETE MY ACCOUNT';
-});
-</script>
 {% endblock %}
+{% block extra_js %}<script src="{{ asset('settings-delete.js') }}"></script>{% endblock %}

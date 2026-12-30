@@ -33,77 +33,6 @@
   </div>
 </div>
 
-<script>
-function csrfHeaders() {
-  return {
-    "Content-Type": "application/json",
-    "X-CSRFToken": document.querySelector('meta[name="csrf-token"]')?.content || "",
-  };
-}
-function urlBase64ToUint8Array(b64) {
-  const padding = "=".repeat((4 - b64.length % 4) % 4);
-  const base64 = (b64 + padding).replace(/-/g, "+").replace(/_/g, "/");
-  return Uint8Array.from([...atob(base64)].map(c => c.charCodeAt(0)));
-}
-
-document.querySelectorAll('#onboarding-day-picker .day-chip').forEach(chip => {
-  chip.addEventListener('click', () => {
-    const cb = chip.querySelector('input');
-    cb.checked = !cb.checked;
-    chip.classList.toggle('day-chip--active', cb.checked);
-  });
-});
-
-document.getElementById('onboarding-save').addEventListener('click', async () => {
-  const days = [...document.querySelectorAll('#onboarding-day-picker input:checked')].map(el => +el.value);
-  await fetch('/settings/cooking-days', {
-    method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ cooking_days: days }),
-  });
-  if ('Notification' in window && 'serviceWorker' in navigator) {
-    const permission = await Notification.requestPermission();
-    if (permission === 'granted') {
-      try {
-        const reg = await navigator.serviceWorker.ready;
-        let sub = await reg.pushManager.getSubscription();
-        if (!sub) {
-          sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array("{{ vapid_public_key }}"),
-          });
-        }
-        await fetch('/notifications/subscribe', {
-          method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ subscription: sub.toJSON() }),
-        });
-      } catch {}
-    }
-  }
-  document.getElementById('onboarding-overlay').remove();
-});
-
-document.getElementById('onboarding-skip').addEventListener('click', async () => {
-  // Empty list = explicitly skipped; won't show onboarding again, uses 3-day fallback
-  await fetch('/settings/cooking-days', {
-    method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ cooking_days: [] }),
-  });
-  document.getElementById('onboarding-overlay').remove();
-});
-
-(function() {
-  const modal = document.querySelector('.onboarding-modal');
-  if (!modal) return;
-  const focusable = 'button, input, [tabindex]:not([tabindex="-1"])';
-  function getFocusable() { return [...modal.querySelectorAll(focusable)]; }
-  modal.addEventListener('keydown', e => {
-    if (e.key !== 'Tab') return;
-    const els = getFocusable();
-    if (!els.length) return;
-    const first = els[0], last = els[els.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-  });
-  (modal.querySelector('button') || getFocusable()[0])?.focus();
-})();
-</script>
 {% endif %}
 
 {% if by_location %}
@@ -320,7 +249,7 @@ document.getElementById('onboarding-skip').addEventListener('click', async () =>
         <button type="submit" name="reason" value="unwanted" class="btn btn-secondary">Don't want it</button>
       </form>
       <a id="action-edit-link" href="#" class="btn btn-secondary" style="text-decoration:none">View / Edit</a>
-      <button type="button" class="btn btn-ghost" onclick="document.getElementById('action-sheet').close()">Cancel</button>
+      <button type="button" class="btn btn-ghost" data-close-dialog="action-sheet">Cancel</button>
     </div>
   </div>
 </dialog>
@@ -337,8 +266,10 @@ document.getElementById('onboarding-skip').addEventListener('click', async () =>
 </div>
 {% endif %}
 
+{% endblock %}
+
 {% block extra_js %}
 <script src="{{ url_for('static', filename='sortable.min.js') }}"></script>
 <script src="{{ asset('dashboard.js') }}"></script>
-{% endblock %}
+<script src="{{ asset('dashboard-onboarding.js') }}"></script>
 {% endblock %}

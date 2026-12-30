@@ -18,7 +18,7 @@ import time
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PORT = 5057
+PORT = int(os.environ.get("BROWSER_CHECK_PORT", "5057"))
 BASE = f"http://127.0.0.1:{PORT}"
 USERNAME, PASSWORD = "browsercheck", "browsercheck-password"
 # a headless browser has no camera, so the camera script always logs this
@@ -143,7 +143,7 @@ COUNT_INLINE = """() => {
 
 
 def _strict(route):
-    response = route.fetch()
+    response = route.fetch(max_redirects=0)
     headers = dict(response.headers)
     policy = headers.get("content-security-policy", "")
     headers["content-security-policy"] = re.sub(
