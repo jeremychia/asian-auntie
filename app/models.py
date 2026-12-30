@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from flask_login import UserMixin
 from app.domain.items import REMOVAL_REASONS
 from app.extensions import db
+from app.ingredient_normalization import normalize_ingredient
 
 
 class User(UserMixin, db.Model):
@@ -127,6 +128,15 @@ class Item(db.Model):
     @property
     def is_active(self):
         return self.removed_at is None
+
+    def set_name(self, name: str, standard_name: str | None = None) -> None:
+        """Recipe matching reads standard_name, so it follows the name unless the user picked one."""
+        name = name.strip()
+        if standard_name and standard_name.strip():
+            self.standard_name = standard_name.strip()
+        elif name != self.name or self.standard_name is None:
+            self.standard_name = normalize_ingredient(name)
+        self.name = name
 
     def remove(self, reason: str, at: datetime | None = None) -> None:
         if reason not in REMOVAL_REASONS:

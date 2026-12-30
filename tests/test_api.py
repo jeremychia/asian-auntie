@@ -143,6 +143,7 @@ def test_api_create_item(client, db, access_token, api_user):
     data = r.get_json()
     assert data["name"] == "Oyster Sauce"
     item_id = data["id"]
+    assert db.session.get(Item, item_id).standard_name == "Oyster sauce"
 
     Item.query.filter_by(id=item_id).delete()
     db.session.commit()

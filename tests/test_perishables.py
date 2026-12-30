@@ -142,6 +142,23 @@ def test_add_item_manual(auth_client, db, user):
     db.session.commit()
 
 
+def test_manual_add_keeps_the_ingredient_the_user_picked(auth_client, db, user):
+    auth_client.post(
+        "/items/add",
+        data={
+            "step": "manual",
+            "name": "Kokomilch",
+            "standard_name": "Coconut milk",
+            "item_type": "other",
+            "expiry_date": future_date(60),
+        },
+    )
+    created = Item.query.filter_by(user_id=user.id, name="Kokomilch").one()
+    assert created.standard_name == "Coconut milk"
+    db.session.delete(created)
+    db.session.commit()
+
+
 def test_confirm_drops_photo_paths_owned_by_another_user(auth_client, db, user):
     import json
 

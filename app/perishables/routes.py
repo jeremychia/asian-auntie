@@ -535,7 +535,6 @@ def add_item():
 
             item = Item(
                 user_id=current_user.id,
-                name=form.name.data.strip(),
                 item_type=form.item_type.data,
                 expiry_date=form.expiry_date.data,
                 confidence_score=confidence_score,
@@ -543,8 +542,6 @@ def add_item():
                 location=(
                     form.location.data.strip().lower() if form.location.data else None
                 ),
-                standard_name=form.standard_name.data
-                or normalize_ingredient(form.name.data.strip()),
                 barcode=form.barcode.data or None,
                 brands=form.brands.data or None,
                 quantity=form.quantity.data or None,
@@ -561,6 +558,7 @@ def add_item():
                 off_packaging_tags=form.off_packaging_tags.data or None,
                 off_data_quality_tags=form.off_data_quality_tags.data or None,
             )
+            item.set_name(form.name.data, form.standard_name.data)
             db.session.add(item)
             db.session.flush()  # get item.id before creating photos
 
@@ -635,15 +633,14 @@ def add_item():
         if form.validate_on_submit():
             item = Item(
                 user_id=current_user.id,
-                name=form.name.data.strip(),
                 item_type=form.item_type.data,
                 expiry_date=form.expiry_date.data,
                 location=form.location.data or None,
-                standard_name=normalize_ingredient(form.name.data.strip()),
                 barcode=(
                     form.barcode.data.strip() or None if form.barcode.data else None
                 ),
             )
+            item.set_name(form.name.data, form.standard_name.data)
             db.session.add(item)
             db.session.flush()
 
@@ -850,12 +847,7 @@ def update_item(item_id):
     if len(new_location) > 32:
         flash("Location name is too long.", "error")
         return redirect(url_for("perishables.item_detail", item_id=item_id))
-    name_changed = new_name != item.name
-    if new_standard_name:
-        item.standard_name = new_standard_name
-    elif name_changed:
-        item.standard_name = normalize_ingredient(new_name)
-    item.name = new_name
+    item.set_name(new_name, new_standard_name)
     item.expiry_date = parsed_expiry
     item.item_type = new_item_type
     item.location = new_location or None
