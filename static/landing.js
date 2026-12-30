@@ -36,9 +36,7 @@
   });
 
   input.addEventListener('input', () => {
-    const q = input.value.trim().toLowerCase();
-    if (!q) { closeAC(); return; }
-    const matches = INGREDIENTS.filter(i => i.toLowerCase().includes(q)).slice(0, 8);
+    const matches = matchIngredients(input.value, INGREDIENTS);
     if (!matches.length) { closeAC(); return; }
     acList.innerHTML = '';
     matches.forEach(m => {

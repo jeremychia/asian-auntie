@@ -155,5 +155,6 @@
 {% endblock %}
 {% block extra_js %}
 <script type="application/json" id="recipes-data">{{ {"vocab": pantry_vocab, "pantry": pantry_names, "skipped": skipped_ids | list, "made": made_ids | list} | tojson }}</script>
+<script src="{{ asset('ingredient-match.js') }}"></script>
 <script src="{{ asset('recipes.js') }}"></script>
 {% endblock %}
