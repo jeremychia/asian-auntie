@@ -67,3 +67,17 @@ def test_production_trusts_one_proxy():
     from config import DevelopmentConfig, ProductionConfig
 
     assert (ProductionConfig.PROXY_HOPS, DevelopmentConfig.PROXY_HOPS) == (1, 0)
+
+
+def test_every_migration_has_its_own_revision_id():
+    # two files with one id make alembic see two heads, and the deploy's upgrade stops
+    import pathlib
+    import re
+    from collections import Counter
+
+    versions = pathlib.Path(__file__).parent.parent / "migrations" / "versions"
+    ids = Counter(
+        re.search(r'^revision = "(\w+)"', path.read_text(), re.M).group(1)
+        for path in versions.glob("*.py")
+    )
+    assert [revision for revision, count in ids.items() if count > 1] == []
