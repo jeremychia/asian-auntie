@@ -32,6 +32,7 @@ logs/
 
 # Pipeline build artefacts
 pipeline/cache/
+pipeline/staging/
 
 # Migration config — contains credentials
 migration.yaml
