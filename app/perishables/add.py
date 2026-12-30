@@ -134,6 +134,7 @@ def _render_add_page(**context):
         user_locations=user_locations(current_user),
         pantry_items=PANTRY_ITEMS,
         ingredient_type_map=INGREDIENT_TYPE_MAP,
+        shelf_life_days=SHELF_LIFE_DAYS,
         **context,
     )
 

@@ -427,20 +427,28 @@ function updateTypeFromIngredient() {
 
 document.getElementById('standard_name')?.addEventListener('change', updateTypeFromIngredient);
 
-const shelfLifeDefaults = {
-  produce: 5, tofu: 7, seafood: 7, dairy: 7,
-  sauce: 180, oil: 180, condiment: 180, dried: 180, spice: 180,
-  other: 90, unknown: 90,
-};
+// a date input holds the user's local date, never the utc one toISOString gives
+function localDateString(d) {
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
 
+function localDateFromInput(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+let defaultExpiry = null;
+
+// the default follows the type until the user or the server sets a date of their own
 function applyDateDefault() {
   const typeEl = document.getElementById('item_type');
   const dateEl = document.getElementById('expiry_date');
-  if (!typeEl || !dateEl || dateEl.value) return;
-  const days = shelfLifeDefaults[typeEl.value] ?? 90;
+  if (!typeEl || !dateEl || (dateEl.value && dateEl.value !== defaultExpiry)) return;
+  const days = PAGE_DATA.shelf_life_days[typeEl.value] ?? PAGE_DATA.shelf_life_days.unknown;
   const d = new Date();
   d.setDate(d.getDate() + days);
-  dateEl.value = d.toISOString().slice(0, 10);
+  dateEl.value = defaultExpiry = localDateString(d);
   checkExpiryWarning();
 }
 
@@ -453,7 +461,7 @@ function checkExpiryWarning() {
   const dateEl = document.getElementById('expiry_date');
   const warnEl = document.getElementById('expiry-warning');
   if (!dateEl || !warnEl || !dateEl.value) { if (warnEl) warnEl.hidden = true; return; }
-  const chosen = new Date(dateEl.value);
+  const chosen = localDateFromInput(dateEl.value);
   const today = new Date(); today.setHours(0,0,0,0);
   const limit = new Date(); limit.setMonth(limit.getMonth() + 18);
   let msg = null;
@@ -503,7 +511,7 @@ checkExpiryWarning();
 
   function addDays(n) {
     const d = new Date(); d.setDate(d.getDate() + n);
-    return d.toISOString().slice(0, 10);
+    return localDateString(d);
   }
 
   function renderTypeChips() {
