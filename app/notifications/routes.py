@@ -1,4 +1,5 @@
 import json
+from urllib.parse import urlparse
 
 from flask import (
     current_app,
@@ -17,15 +18,45 @@ logger = get_logger(__name__)
 # the push service answers these when the browser's subscription no longer exists
 _SUBSCRIPTION_GONE = {404, 410}
 
+# the push services browsers use: chrome and its relatives, firefox, safari, windows
+PUSH_SERVICE_DOMAINS = (
+    "googleapis.com",
+    "push.services.mozilla.com",
+    "push.apple.com",
+    "notify.windows.com",
+)
+
+
+def push_subscription(data) -> dict | None:
+    """The endpoint and keys of a browser push subscription, or None when it is not one."""
+    if not isinstance(data, dict) or not isinstance(data.get("keys"), dict):
+        return None
+    endpoint, keys = data.get("endpoint"), data["keys"]
+    if not isinstance(endpoint, str):
+        return None
+    address = urlparse(endpoint)
+    host = address.hostname or ""
+    if address.scheme != "https" or not any(
+        host == domain or host.endswith("." + domain) for domain in PUSH_SERVICE_DOMAINS
+    ):
+        return None
+    if not all(isinstance(keys.get(name), str) for name in ("p256dh", "auth")):
+        return None
+    return {
+        "endpoint": endpoint,
+        "keys": {"p256dh": keys["p256dh"], "auth": keys["auth"]},
+    }
+
 
 @notifications_bp.route("/notifications/subscribe", methods=["POST"])
 @login_required
 def subscribe():
     data = request.get_json(silent=True) or {}
-    sub = data.get("subscription")
-    if not sub:
-        return jsonify({"error": "subscription required"}), 400
-    current_user.push_subscription = json.dumps(sub)
+    subscription = push_subscription(data.get("subscription"))
+    if subscription is None:
+        logger.warning("push_subscription_refused", user_id=current_user.id)
+        return jsonify({"error": "a browser push subscription is required"}), 400
+    current_user.push_subscription = json.dumps(subscription)
     current_user.notifications_enabled = True
     db.session.commit()
     return jsonify({"ok": True})
@@ -44,10 +75,13 @@ def send_push_notification(user, title, body, url="/"):
     """Send a Web Push notification to a user. Returns True on success."""
     if not user.push_subscription or not user.notifications_enabled:
         return False
+    subscription = push_subscription(json.loads(user.push_subscription))
+    if subscription is None:
+        logger.warning("push_subscription_refused", user_id=user.id)
+        return False
     try:
-        sub = json.loads(user.push_subscription)
         webpush(
-            subscription_info=sub,
+            subscription_info=subscription,
             data=json.dumps({"title": title, "body": body, "url": url}),
             vapid_private_key=current_app.config["VAPID_PRIVATE_KEY"],
             vapid_claims={
