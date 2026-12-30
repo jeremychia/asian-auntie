@@ -6,7 +6,7 @@ from flask_login import current_user, login_required
 
 from app.extensions import db
 from app.onboarding import onboarding_bp
-from app.recipes.cuisines import ALL_CUISINES, CUISINE_COUNTS
+from app.recipes.catalogue import ALL_CUISINES, CUISINE_COUNTS
 
 # Locations shown in the wizard.  The value is the stored code.
 LOCATIONS = [

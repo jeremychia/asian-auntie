@@ -7,6 +7,7 @@ from app.domain.recipes import FEEDBACK_VALUES, MADE, NOT_FOR_ME, SKIP_REASONS
 from app.extensions import db
 from app.models import Item, RecipeEngagement
 from app.logging_config import get_logger
+from app.recipes.catalogue import ALL_CUISINES, ALL_SOURCES
 from app.recipes.data import RECIPES
 from pantry_core.items import PANTRY_ITEMS
 from app.recipes.search import (
@@ -102,6 +103,8 @@ def index():
         made_ids=made_ids,
         user_expired_items_days=current_user.expired_items_days,
         cuisine_prefs=cuisine_prefs,
+        all_cuisines=ALL_CUISINES,
+        all_sources=ALL_SOURCES,
     )
 
 
