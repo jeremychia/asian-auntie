@@ -974,3 +974,31 @@ def test_saving_the_same_add_form_twice_adds_one_item(auth_client, db, user):
     assert len(created) == 1
     db.session.delete(created[0])
     db.session.commit()
+
+
+def test_group_page_lists_the_items_its_dashboard_card_counts(auth_client, db, user):
+    # the barcoded tin has its own card on the dashboard, so it is not in this group
+    def coconut_milk(name, barcode=None):
+        return Item(
+            user_id=user.id,
+            name=name,
+            standard_name="Coconut milk",
+            barcode=barcode,
+            item_type="sauce",
+            expiry_date=date.today() + timedelta(days=30),
+        )
+
+    items = [
+        coconut_milk("Ayam Tin", barcode="9556041612001"),
+        coconut_milk("Kara Pack One"),
+        coconut_milk("Kara Pack Two"),
+    ]
+    db.session.add_all(items)
+    db.session.commit()
+
+    page = auth_client.get("/items/group/Coconut milk").get_data(as_text=True)
+
+    assert "· 2 batches" in page
+    for each in items:
+        db.session.delete(each)
+    db.session.commit()

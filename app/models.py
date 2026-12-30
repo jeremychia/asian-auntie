@@ -131,6 +131,11 @@ class Item(db.Model):
 
     __table_args__ = (db.UniqueConstraint("save_token", name="uq_items_save_token"),)
 
+    @property
+    def group_key(self) -> str:
+        """Batches of one product share a dashboard card: same barcode, else same ingredient, else same name."""
+        return self.barcode or self.standard_name or self.name
+
     @classmethod
     def owned(cls, item_id: int, user_id: int, removed: bool = False):
         """The user's item, in the pantry by default or already removed when removed=True; None if neither."""
