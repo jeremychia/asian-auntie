@@ -1,4 +1,5 @@
 from datetime import date
+from uuid import uuid4
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileAllowed
 from wtforms import StringField, SelectField, SubmitField, HiddenField
@@ -293,6 +294,8 @@ class AddItemForm(ItemFieldsForm):
     confidence_score = HiddenField()
     cache_hit = HiddenField()
     source = HiddenField()  # "barcode", "photo", or "manual"
+    # one per form shown, so a second save of the same form adds nothing
+    save_token = HiddenField(default=lambda: uuid4().hex)
 
     # Product detail fields — passed through hidden fields from barcode lookup
     ingredients_text = HiddenField()

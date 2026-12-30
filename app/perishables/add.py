@@ -1,6 +1,7 @@
 """Adding an item: photo recognition, barcode lookup, or the manual form."""
 
 import json
+import re
 from datetime import date, timedelta
 from flask import (
     render_template,
@@ -11,6 +12,7 @@ from flask import (
     jsonify,
 )
 from flask_login import login_required, current_user
+from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db, limiter
 from app.integrations import open_food_facts as off
@@ -259,6 +261,11 @@ def _barcode_confirm_step():
     )
 
 
+def _save_token(form) -> str | None:
+    token = (form.save_token.data or "").strip()
+    return token if re.fullmatch(r"[0-9a-f]{32}", token) else None
+
+
 def _confirm_step():
     """Save the item from the confirm card."""
     form = AddItemForm()
@@ -299,6 +306,7 @@ def _confirm_step():
             off_allergens_tags=form.off_allergens_tags.data or None,
             off_packaging_tags=form.off_packaging_tags.data or None,
             off_data_quality_tags=form.off_data_quality_tags.data or None,
+            save_token=_save_token(form),
         )
         item.set_name(form.name.data, form.standard_name.data)
         db.session.add(item)
@@ -362,6 +370,7 @@ def _manual_step():
             expiry_date=form.expiry_date.data,
             location=location_code(form.location.data),
             barcode=(form.barcode.data.strip() or None if form.barcode.data else None),
+            save_token=_save_token(form),
         )
         item.set_name(form.name.data, form.standard_name.data)
         db.session.add(item)
@@ -413,4 +422,12 @@ def add_item():
     if handler is None:
         logger.warning("add_item_unknown_step", step=step)
         return redirect(url_for("perishables.add_item"))
-    return handler()
+    try:
+        return handler()
+    except IntegrityError as error:
+        if "save_token" not in str(error.orig):
+            raise
+        # the same form was saved a moment ago, for example by a double tap
+        db.session.rollback()
+        logger.info("add_item_repeat_ignored", user_id=current_user.id, step=step)
+        return redirect(url_for("perishables.dashboard"))

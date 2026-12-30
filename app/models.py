@@ -86,6 +86,9 @@ class Item(db.Model):
     # Barcode value if item was identified via barcode scan
     barcode = db.Column(db.String(64), nullable=True)
 
+    # the add form that saved this item; unique, so a double tap on save adds one item
+    save_token = db.Column(db.String(32), nullable=True)
+
     # values in QUANTITY_STATES, app/domain/items.py
     quantity_state = db.Column(db.String(16), nullable=True)
 
@@ -125,6 +128,8 @@ class Item(db.Model):
         lazy="selectin",
         cascade="all, delete-orphan",
     )
+
+    __table_args__ = (db.UniqueConstraint("save_token", name="uq_items_save_token"),)
 
     @classmethod
     def owned(cls, item_id: int, user_id: int, removed: bool = False):

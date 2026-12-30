@@ -956,3 +956,21 @@ def test_manual_add_saves_the_location_in_lowercase(auth_client, db, user):
     assert created.location == "fridge"
     db.session.delete(created)
     db.session.commit()
+
+
+def test_saving_the_same_add_form_twice_adds_one_item(auth_client, db, user):
+    form = {
+        "step": "manual",
+        "name": "Kecap Twice",
+        "item_type": "sauce",
+        "expiry_date": future_date(30),
+        "save_token": "0123456789abcdef0123456789abcdef",
+    }
+    auth_client.post("/items/add", data=form)
+    repeat = auth_client.post("/items/add", data=form)
+
+    assert repeat.status_code == 302
+    created = Item.query.filter_by(user_id=user.id, name="Kecap Twice").all()
+    assert len(created) == 1
+    db.session.delete(created[0])
+    db.session.commit()
