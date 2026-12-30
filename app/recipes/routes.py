@@ -118,7 +118,11 @@ def search():
     try:
         page = max(1, int(data.get("page", 1)))
         cook_time_min = int(data.get("cook_time_min", 0))
-        cook_time_max = int(data.get("cook_time_max", 120))
+        cook_time_max = (
+            int(data["cook_time_max"])
+            if data.get("cook_time_max") is not None
+            else None
+        )
     except (TypeError, ValueError):
         return (
             jsonify({"error": "page, cook_time_min and cook_time_max must be numbers"}),

@@ -447,3 +447,11 @@ def test_recipes_page_offers_exactly_the_cuisines_and_websites_in_the_data(auth_
     website_select = website_select[: website_select.index("</select>")]
     offered = re.findall(r'<option value="([^"]+)">', website_select)
     assert [option.replace("&#39;", "'") for option in offered] == ALL_SOURCES
+
+
+def test_search_without_a_cook_time_finds_recipes_over_two_hours(auth_client):
+    response = auth_client.post(
+        "/recipes/search",
+        json={"ingredients": ["Beef", "Fish sauce", "Cinnamon"], "show_all": True},
+    )
+    assert "pho-bo" in {recipe["id"] for recipe in response.get_json()["results"]}

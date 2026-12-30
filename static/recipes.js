@@ -352,7 +352,7 @@ const RECIPES = JSON.parse(document.getElementById('recipes-data').textContent);
     const resp = await fetch('/recipes/search', {
       method: 'POST',
       headers: window.Auntie.csrfHeaders(),
-      body: JSON.stringify({ ingredients: active, page, show_all: showAll, sort: currentSort, cuisines: currentCuisines, website: currentWebsite, title: currentTitle, cook_time_min: 0, cook_time_max: 120 }),
+      body: JSON.stringify({ ingredients: active, page, show_all: showAll, sort: currentSort, cuisines: currentCuisines, website: currentWebsite, title: currentTitle }),
     });
     if (!resp.ok) throw new Error('search failed');
     return resp.json();
