@@ -1,5 +1,4 @@
 import json
-import os
 import hashlib
 import urllib.request
 import urllib.error
@@ -16,7 +15,6 @@ from flask import (
     url_for,
     flash,
     request,
-    current_app,
     jsonify,
     session as flask_session,
 )
@@ -25,6 +23,7 @@ from werkzeug.utils import secure_filename
 
 from app.extensions import db, limiter
 from app.models import Item, ItemPhoto
+from app.storage import delete_photo_file, save_photo_file
 from app.domain.items import ITEM_TYPE_VALUES
 from app.perishables.forms import (
     AddItemForm,
@@ -257,22 +256,7 @@ def _save_photo_bytes(image_bytes: bytes, original_filename: str) -> str:
     content_hash = hashlib.sha256(compressed_bytes).hexdigest()[:16]
     unique_name = f"users/{current_user.id}/{content_hash}_{filename}"
 
-    bucket_name = current_app.config.get("GCS_BUCKET_NAME")
-    if bucket_name:
-        from app.storage import upload_photo
-
-        return upload_photo(
-            compressed_bytes,
-            unique_name,
-            bucket_name,
-            current_app.config.get("GCS_CREDENTIALS_JSON") or None,
-        )
-
-    save_path = os.path.join(current_app.config["UPLOAD_FOLDER"], unique_name)
-    os.makedirs(os.path.dirname(save_path), exist_ok=True)
-    with open(save_path, "wb") as f:
-        f.write(compressed_bytes)
-    return unique_name
+    return save_photo_file(compressed_bytes, unique_name)
 
 
 def _save_item_photos(item_id: int, photo_data: list[dict]) -> None:
@@ -1093,31 +1077,7 @@ def delete_photo(item_id, photo_id):
     item = _get_user_item(item_id)
     photo = ItemPhoto.query.filter_by(id=photo_id, item_id=item.id).first_or_404()
 
-    bucket_name = current_app.config.get("GCS_BUCKET_NAME")
-    if bucket_name:
-        try:
-            from app.storage import delete_photo as gcs_delete
-
-            # New-style: photo_path is the object name directly.
-            # Legacy: photo_path was the full public URL.
-            path = photo.photo_path
-            prefix = f"https://storage.googleapis.com/{bucket_name}/"
-            if path.startswith(prefix):
-                path = path[len(prefix) :]
-            gcs_delete(
-                path,
-                bucket_name,
-                current_app.config.get("GCS_CREDENTIALS_JSON") or None,
-            )
-        except Exception:
-            logger.warning("gcs_delete_failed", photo_id=photo_id)
-    elif not bucket_name:
-        try:
-            local = os.path.join(current_app.config["UPLOAD_FOLDER"], photo.photo_path)
-            if os.path.exists(local):
-                os.remove(local)
-        except Exception:
-            logger.warning("local_delete_failed", photo_id=photo_id)
+    delete_photo_file(photo.photo_path)
 
     db.session.delete(photo)
     remaining = (

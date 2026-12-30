@@ -1,5 +1,4 @@
 import json
-import os
 from datetime import datetime, timezone
 
 from flask import (
@@ -177,32 +176,11 @@ def delete_account():
     from app.models import Item, ItemPhoto, RecipeEngagement, RefreshToken
 
     user_id = current_user.id
-    bucket_name = current_app.config.get("GCS_BUCKET_NAME")
-    credentials_json = current_app.config.get("GCS_CREDENTIALS_JSON") or None
+    from app.storage import delete_photo_file
 
-    # Collect and delete stored photos before removing DB rows
     photos = ItemPhoto.query.join(Item).filter(Item.user_id == user_id).all()
     for photo in photos:
-        if bucket_name:
-            try:
-                from app.storage import delete_photo as gcs_delete
-
-                path = photo.photo_path
-                prefix = f"https://storage.googleapis.com/{bucket_name}/"
-                if path.startswith(prefix):
-                    path = path[len(prefix) :]
-                gcs_delete(path, bucket_name, credentials_json)
-            except Exception:
-                pass
-        else:
-            try:
-                local = os.path.join(
-                    current_app.config["UPLOAD_FOLDER"], photo.photo_path
-                )
-                if os.path.isfile(local):
-                    os.remove(local)
-            except Exception:
-                pass
+        delete_photo_file(photo.photo_path)
 
     RecipeEngagement.query.filter_by(user_id=user_id).delete()
     RefreshToken.query.filter_by(user_id=user_id).delete()
