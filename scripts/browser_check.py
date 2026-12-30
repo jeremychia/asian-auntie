@@ -1,10 +1,10 @@
 """Open every page in a headless browser and report script errors and leftover inline scripts.
 
 Usage:
-  uv run --with playwright python scripts/browser_check.py [--strict-csp] [--shots DIR] [--only PATH ...]
+  uv run --with playwright python scripts/browser_check.py [--shots DIR] [--only PATH ...]
 
---strict-csp serves every page with 'unsafe-inline' removed from script-src, to preview
-the policy once all inline scripts are gone. The run exits 1 when any page logs an error.
+The policy blocks inline scripts, so one left in a page shows as an error. The run exits 1
+when any page logs an error.
 """
 
 import argparse
@@ -142,19 +142,8 @@ COUNT_INLINE = """() => {
 }"""
 
 
-def _strict(route):
-    response = route.fetch(max_redirects=0)
-    headers = dict(response.headers)
-    policy = headers.get("content-security-policy", "")
-    headers["content-security-policy"] = re.sub(
-        r"(script-src[^;]*?)\s*'unsafe-inline'", r"\1", policy
-    )
-    route.fulfill(response=response, headers=headers)
-
-
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--strict-csp", action="store_true")
     parser.add_argument("--shots", type=pathlib.Path)
     parser.add_argument("--only", nargs="*", default=None)
     args = parser.parse_args()
@@ -177,8 +166,6 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             page = browser.new_page(viewport={"width": 390, "height": 844})
-            if args.strict_csp:
-                page.route("**/*", _strict)
             errors: list[str] = []
             page.on(
                 "console",

@@ -358,6 +358,28 @@ def test_csp_allows_off_image_hosts(auth_client):
     assert "images.openfoodfacts.org" in csp
 
 
+def test_csp_blocks_inline_scripts(auth_client):
+    csp = auth_client.get("/dashboard").headers["Content-Security-Policy"]
+    script_src = next(part for part in csp.split(";") if "script-src" in part)
+    assert "'unsafe-inline'" not in script_src
+
+
+def test_templates_have_no_inline_scripts():
+    """The policy blocks inline code, so any left in a template silently does nothing."""
+    import pathlib
+    import re
+
+    inline_script = re.compile(r"<script(?![^>]*\bsrc=)(?![^>]*application/json)[^>]*>")
+    inline_handler = re.compile(r"\son[a-z]+\s*=", re.IGNORECASE)
+    offenders = [
+        f"{template.name}: {match.group(0).strip()}"
+        for template in pathlib.Path("templates").rglob("*.html")
+        for pattern in (inline_script, inline_handler)
+        for match in pattern.finditer(template.read_text())
+    ]
+    assert offenders == []
+
+
 def test_add_item_uses_user_custom_locations(auth_client, db, user):
     import json
     from app.models import User as _User

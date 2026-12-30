@@ -107,7 +107,7 @@ def create_app():
         )
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+            "script-src 'self' https://unpkg.com; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
             "img-src 'self' https://storage.googleapis.com https://images.openfoodfacts.org https://images.openfoodfacts.net https://static.openfoodfacts.org data:; "
             "connect-src 'self'; "
