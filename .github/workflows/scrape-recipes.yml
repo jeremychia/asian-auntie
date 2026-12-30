@@ -23,26 +23,30 @@ jobs:
           python-version: "3.12"
 
       - name: Scrape recipes
+        env:
+          SITE: ${{ github.event.inputs.site }}
+          LIMIT: ${{ github.event.inputs.limit }}
+          # youtube sites need it to read video transcripts
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          SITE="${{ github.event.inputs.site }}"
-          LIMIT="${{ github.event.inputs.limit }}"
-          ARGS=""
           if [ -n "$SITE" ]; then
-            ARGS="--site $SITE"
+            SITE_KEYS="$SITE"
           else
-            # Scrape all configured sites
-            for KEY in rasa_malaysia woks_of_life panlasang_pinoy hungry_huy hot_thai_kitchen made_with_lau nyonya_cooking; do
-              ARGS="--site $KEY"
-              LIMIT_ARG=""
-              if [ -n "$LIMIT" ]; then LIMIT_ARG="--limit $LIMIT"; fi
-              uv run --project pipeline python pipeline/run.py $ARGS $LIMIT_ARG
-            done
-            exit 0
+            SITE_KEYS=$(uv run --project pipeline python -c "import sys; sys.path.insert(0, '.'); from pipeline.sites import SITES; print(' '.join(SITES))")
           fi
-          if [ -n "$LIMIT" ]; then ARGS="$ARGS --limit $LIMIT"; fi
-          uv run --project pipeline python pipeline/run.py $ARGS
+          LIMIT_ARG=""
+          if [ -n "$LIMIT" ]; then LIMIT_ARG="--limit $LIMIT"; fi
+          FAILED=""
+          for KEY in $SITE_KEYS; do
+            uv run --project pipeline python pipeline/run.py --site "$KEY" $LIMIT_ARG || FAILED="$FAILED $KEY"
+          done
+          if [ -n "$FAILED" ]; then
+            echo "::error::these sites failed:$FAILED"
+            exit 1
+          fi
 
       - name: Upload staging files for review
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: recipe-staging-${{ github.run_id }}
