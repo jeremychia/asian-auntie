@@ -184,6 +184,8 @@ pipeline/
 
 ## CLI Reference
 
+YouTube sites without an ingredient list in the description (`phyu_home_cooking`) are read by Claude and need `ANTHROPIC_API_KEY`. Without it, `run.py` refuses those sites and the scrape-all workflow skips them with a warning. Every other site needs no key.
+
 ```bash
 # List configured sites
 uv run --project pipeline python pipeline/run.py --list-sites
