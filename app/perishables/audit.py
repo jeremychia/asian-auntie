@@ -13,7 +13,8 @@ from flask import (
 from flask_login import login_required, current_user
 
 from app.extensions import db
-from app.models import Item
+from app.domain.items import PANTRY_ACTIONS
+from app.models import ITEM_TEXT_LIMITS, Item
 from app.domain.locations import user_locations
 from app.logging_config import get_logger
 from app.perishables import perishables_bp
@@ -22,6 +23,10 @@ logger = get_logger(__name__)
 
 
 _GL_ORDER = {"red": 0, "amber": 1, None: 2}
+
+
+def _empty_audit_stats() -> dict[str, int]:
+    return {**dict.fromkeys(PANTRY_ACTIONS, 0), "skipped": 0}
 
 
 def _build_audit_zones(raw_items):
@@ -47,7 +52,7 @@ def audit():
     if zone and done:
         stats = flask_session.pop(
             "audit_stats",
-            {"checkin": 0, "used": 0, "relocate": 0, "discard": 0, "skipped": 0},
+            _empty_audit_stats(),
         )
         return render_template(
             "perishables/audit.html",
@@ -84,13 +89,7 @@ def audit():
             flask_session["audit_zone"] = zone
             flask_session["audit_queue"] = [i.id for i in zone_items]
             flask_session["audit_idx"] = 0
-            flask_session["audit_stats"] = {
-                "checkin": 0,
-                "used": 0,
-                "relocate": 0,
-                "discard": 0,
-                "skipped": 0,
-            }
+            flask_session["audit_stats"] = _empty_audit_stats()
 
         queue = flask_session.get("audit_queue", [])
         idx = flask_session.get("audit_idx", 0)
@@ -143,7 +142,9 @@ def audit_commit():
     zone = request.form.get("zone", "").strip()
     new_location = request.form.get("new_location", "").strip().lower()
 
-    if action not in {"checkin", "used", "discard", "relocate", "skip"}:
+    if action not in PANTRY_ACTIONS | {"skip"}:
+        abort(400)
+    if action == "relocate" and len(new_location) > ITEM_TEXT_LIMITS["location"]:
         abort(400)
 
     if action != "skip" and item_id_str.isdigit():
@@ -152,19 +153,11 @@ def audit_commit():
         ).first_or_404()
         if item.removed_at is not None:
             action = "skip"  # removed elsewhere, for example in another tab
-    if action != "skip" and item_id_str.isdigit():
-        now = datetime.now(timezone.utc)
-        if action == "checkin":
-            item.last_checked_at = now
-        elif action == "used":
-            item.remove("used", at=now)
-        elif action == "discard":
-            item.remove("discarded", at=now)
-        elif action == "relocate":
-            if len(new_location) > 32:
-                abort(400)
-            item.location = new_location or None
-        db.session.commit()
+        else:
+            item.apply_action(
+                action, at=datetime.now(timezone.utc), location=new_location
+            )
+            db.session.commit()
 
     stats = flask_session.get(
         "audit_stats",
@@ -183,33 +176,28 @@ def audit_commit():
     return redirect(url_for("perishables.audit", zone=zone))
 
 
+BATCH_ACTIONS = PANTRY_ACTIONS - {"relocate"}
+
+
+def _batch_choices(form):
+    """(item, action) for each pantry item the batch form marked with a known action."""
+    for key, value in form.items():
+        item_id = key.removeprefix("action_")
+        action = value.strip()
+        if item_id == key or not item_id.isdigit() or action not in BATCH_ACTIONS:
+            continue
+        item = Item.query.filter_by(id=int(item_id), user_id=current_user.id).first()
+        if item is not None and item.removed_at is None:
+            yield item, action
+
+
 @perishables_bp.route("/audit/batch-commit", methods=["POST"])
 @login_required
 def audit_batch_commit():
     now = datetime.now(timezone.utc)
-    stats = {"checkin": 0, "used": 0, "discard": 0}
-    for key, value in request.form.items():
-        if not key.startswith("action_"):
-            continue
-        item_id_str = key[len("action_") :]
-        if not item_id_str.isdigit():
-            continue
-        action = value.strip()
-        if action not in {"checkin", "used", "discard"}:
-            continue
-        item = Item.query.filter_by(
-            id=int(item_id_str), user_id=current_user.id
-        ).first()
-        if item is None or item.removed_at is not None:
-            continue
-        if action == "checkin":
-            item.last_checked_at = now
-            stats["checkin"] += 1
-        elif action == "used":
-            item.remove("used", at=now)
-            stats["used"] += 1
-        elif action == "discard":
-            item.remove("discarded", at=now)
-            stats["discard"] += 1
+    stats = dict.fromkeys(BATCH_ACTIONS, 0)
+    for item, action in _batch_choices(request.form):
+        item.apply_action(action, at=now)
+        stats[action] += 1
     db.session.commit()
     return render_template("perishables/audit.html", view="batch_summary", stats=stats)

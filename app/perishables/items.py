@@ -16,7 +16,13 @@ from flask_login import login_required, current_user
 
 from app.extensions import db
 from app.models import ITEM_TEXT_LIMITS, Item
-from app.domain.items import ITEM_TYPE_VALUES
+from app.domain.items import (
+    ITEM_TYPE_VALUES,
+    PANTRY_ACTIONS,
+    QUANTITY_STATES,
+    REMOVAL_REASONS,
+    USAGE_FREQUENCIES,
+)
 from pantry_core.items import PANTRY_ITEMS
 from app.domain.locations import user_locations
 from app.logging_config import get_logger
@@ -185,7 +191,7 @@ def update_location(item_id):
     item = Item.owned_or_404(item_id, current_user.id)
     new_location = request.form.get("location", "").strip().lower()
     wants_json = request.headers.get("Accept") == "application/json"
-    if len(new_location) > 32:
+    if len(new_location) > ITEM_TEXT_LIMITS["location"]:
         if wants_json:
             return jsonify({"ok": False, "error": "Location name is too long."}), 400
         flash("Location name is too long.", "error")
@@ -197,6 +203,18 @@ def update_location(item_id):
     return redirect(url_for("perishables.item_detail", item_id=item_id))
 
 
+def _pantry_items_by_id(raw_ids) -> list[Item]:
+    """The user's items still in the pantry among the given ids; anything not an id is ignored."""
+    item_ids = [int(raw) for raw in raw_ids if str(raw).strip().isdigit()]
+    if not item_ids:
+        return []
+    return Item.query.filter(
+        Item.id.in_(item_ids),
+        Item.user_id == current_user.id,
+        Item.removed_at.is_(None),
+    ).all()
+
+
 @perishables_bp.route("/items/move-group", methods=["POST"])
 @login_required
 def move_group():
@@ -205,13 +223,9 @@ def move_group():
     location = (data.get("location") or "").strip().lower()
     if not isinstance(item_ids, list) or not item_ids:
         return jsonify({"ok": False, "error": "No items specified."}), 400
-    if len(location) > 32:
+    if len(location) > ITEM_TEXT_LIMITS["location"]:
         return jsonify({"ok": False, "error": "Location name is too long."}), 400
-    items = Item.query.filter(
-        Item.id.in_(item_ids),
-        Item.user_id == current_user.id,
-        Item.removed_at.is_(None),
-    ).all()
+    items = _pantry_items_by_id(item_ids)
     if not items:
         return jsonify({"ok": False, "error": "No matching items found."}), 404
     for item in items:
@@ -220,15 +234,12 @@ def move_group():
     return jsonify({"ok": True, "moved": len(items)})
 
 
-_VALID_QUANTITY_STATES = {"full", "three_quarters", "half", "nearly_gone"}
-
-
 @perishables_bp.route("/items/<int:item_id>/quantity", methods=["POST"])
 @login_required
 def update_quantity_state(item_id):
     item = Item.owned_or_404(item_id, current_user.id)
     new_state = request.form.get("quantity_state", "").strip()
-    if new_state not in _VALID_QUANTITY_STATES:
+    if new_state not in QUANTITY_STATES:
         flash("Invalid quantity state.", "error")
         return redirect(url_for("perishables.item_detail", item_id=item_id))
     item.quantity_state = new_state
@@ -311,7 +322,7 @@ def undo_use(item_id):
 def remove_item(item_id):
     item = Item.owned_or_404(item_id, current_user.id)
     reason = request.form.get("reason", "unwanted")
-    if reason not in ("discarded", "unwanted", "mistake"):
+    if reason not in REMOVAL_REASONS - {"used"}:
         reason = "unwanted"
     item_name = item.name
     today = date.today()
@@ -351,10 +362,6 @@ def remove_expired():
     return redirect(url_for("perishables.dashboard"))
 
 
-_VALID_FREQUENCIES = {"high", "medium", "low"}
-_VALID_BULK_ACTIONS = {"used", "discard", "checkin", "relocate"}
-
-
 @perishables_bp.route("/items/<int:item_id>/type", methods=["POST"])
 @login_required
 def update_type(item_id):
@@ -372,7 +379,7 @@ def update_type(item_id):
 def update_frequency(item_id):
     item = Item.owned_or_404(item_id, current_user.id)
     freq = request.form.get("usage_frequency", "").strip()
-    item.usage_frequency = freq if freq in _VALID_FREQUENCIES else None
+    item.usage_frequency = freq if freq in USAGE_FREQUENCIES else None
     db.session.commit()
     return jsonify({"ok": True})
 
@@ -380,36 +387,19 @@ def update_frequency(item_id):
 @perishables_bp.route("/items/bulk-action", methods=["POST"])
 @login_required
 def bulk_action():
-    raw_ids = request.form.getlist("item_ids")
-    item_ids = [int(i) for i in raw_ids if i.strip().isdigit()]
     action = request.form.get("action", "").strip()
-
-    if action not in _VALID_BULK_ACTIONS or not item_ids:
+    new_location = request.form.get("new_location", "").strip().lower()
+    if action not in PANTRY_ACTIONS:
         return jsonify({"ok": False, "error": "Nothing to do."}), 400
-
-    items = Item.query.filter(
-        Item.id.in_(item_ids),
-        Item.user_id == current_user.id,
-        Item.removed_at.is_(None),
-    ).all()
+    if action == "relocate" and len(new_location) > ITEM_TEXT_LIMITS["location"]:
+        return jsonify({"ok": False, "error": "Location too long."}), 400
+    items = _pantry_items_by_id(request.form.getlist("item_ids"))
+    if not items:
+        return jsonify({"ok": False, "error": "Nothing to do."}), 400
     now = datetime.now(timezone.utc)
     count = len(items)
-
-    if action == "used":
-        for item in items:
-            item.remove("used", at=now)
-    elif action == "discard":
-        for item in items:
-            item.remove("discarded", at=now)
-    elif action == "checkin":
-        for item in items:
-            item.last_checked_at = now
-    elif action == "relocate":
-        new_location = request.form.get("new_location", "").strip().lower()
-        if len(new_location) > 32:
-            return jsonify({"ok": False, "error": "Location too long."}), 400
-        for item in items:
-            item.location = new_location or None
+    for item in items:
+        item.apply_action(action, at=now, location=new_location)
 
     db.session.commit()
     logger.info("bulk_action", user_id=current_user.id, action=action, count=count)

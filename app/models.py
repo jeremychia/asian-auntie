@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from flask import abort
 from flask_login import UserMixin
-from app.domain.items import REMOVAL_REASONS
+from app.domain.items import PANTRY_ACTIONS, REMOVAL_REASONS, STALE_AFTER_DAYS
 from app.extensions import db
 from pantry_core.matching import normalize_ingredient
 
@@ -86,11 +86,11 @@ class Item(db.Model):
     # Barcode value if item was identified via barcode scan
     barcode = db.Column(db.String(64), nullable=True)
 
-    # Partial consumption: full, three_quarters, half, nearly_gone; null = unknown/full
+    # values in QUANTITY_STATES, app/domain/items.py
     quantity_state = db.Column(db.String(16), nullable=True)
 
     # Audit fields — usage_frequency drives ghost thresholds; last_checked_at resets on "Still Here"
-    usage_frequency = db.Column(db.String(16), nullable=True)  # "high", "medium", "low"
+    usage_frequency = db.Column(db.String(16), nullable=True)  # USAGE_FREQUENCIES
     last_checked_at = db.Column(db.DateTime, nullable=True)
 
     # Soft delete — set on removal, null while in inventory
@@ -163,6 +163,21 @@ class Item(db.Model):
         self.removed_at = at or datetime.now(timezone.utc)
         self.removal_reason = reason
 
+    def apply_action(
+        self, action: str, at: datetime, location: str | None = None
+    ) -> None:
+        """Record what the pantry check found: still here, used up, tossed or moved."""
+        if action not in PANTRY_ACTIONS:
+            raise ValueError(f"unknown pantry action: {action!r}")
+        if action == "checkin":
+            self.last_checked_at = at
+        elif action == "used":
+            self.remove("used", at=at)
+        elif action == "discard":
+            self.remove("discarded", at=at)
+        elif action == "relocate":
+            self.location = location or None
+
     def restore(self) -> None:
         self.removed_at = None
         self.removal_reason = None
@@ -194,13 +209,9 @@ class Item(db.Model):
     @property
     def ghost_level(self):
         d = self.staleness_days
-        freq = self.usage_frequency or "medium"
-        thresholds = {
-            "high": (30, 60),
-            "medium": (90, 180),
-            "low": (180, 365),
-        }
-        amber_t, red_t = thresholds.get(freq, thresholds["medium"])
+        amber_t, red_t = STALE_AFTER_DAYS.get(
+            self.usage_frequency, STALE_AFTER_DAYS["medium"]
+        )
         if d > red_t:
             return "red"
         if d > amber_t:
