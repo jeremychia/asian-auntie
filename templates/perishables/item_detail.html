@@ -72,7 +72,7 @@
       <span class="id-row__label">Item name</span>
       <span class="id-row__value">
         <input type="text" form="edit-form" name="name" value="{{ item.name }}"
-               maxlength="256" required class="inline-edit__select"/>
+               maxlength="{{ limits.name }}" required class="inline-edit__select"/>
       </span>
     </li>
   </ul>
@@ -148,7 +148,7 @@
                list="standard-name-options"
                value="{{ item.standard_name or '' }}"
                placeholder="e.g. Coconut milk"
-               maxlength="256"
+               maxlength="{{ limits.standard_name }}"
                class="inline-edit__select"/>
         <datalist id="standard-name-options">
           {% for pantry_item in pantry_items_list %}
@@ -182,7 +182,7 @@
                list="location-options"
                value="{{ item.location | capitalize if item.location else '' }}"
                placeholder="e.g. Fridge"
-               maxlength="32"
+               maxlength="{{ limits.location }}"
                class="inline-edit__select"/>
         <datalist id="location-options">
           <option value="Fridge">
@@ -208,7 +208,7 @@
         <input type="text" form="edit-form" name="brands"
                value="{{ item.brands or '' }}"
                placeholder="Optional"
-               maxlength="128"
+               maxlength="{{ limits.brands }}"
                class="inline-edit__select"/>
       </span>
     </li>
@@ -218,7 +218,7 @@
         <input type="text" form="edit-form" name="quantity"
                value="{{ item.quantity or '' }}"
                placeholder="e.g. 500 ml"
-               maxlength="64"
+               maxlength="{{ limits.quantity }}"
                class="inline-edit__select"/>
       </span>
     </li>
@@ -228,7 +228,7 @@
         <input type="text" form="edit-form" name="barcode"
                value="{{ item.barcode or '' }}"
                placeholder="Optional"
-               maxlength="64"
+               maxlength="{{ limits.barcode }}"
                inputmode="numeric"
                class="inline-edit__select"/>
       </span>

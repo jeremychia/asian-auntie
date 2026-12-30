@@ -202,6 +202,13 @@ class Item(db.Model):
         return f"<Item {self.name} expires={self.expiry_date}>"
 
 
+# the longest text each item column holds, so forms and the api refuse what the database would
+ITEM_TEXT_LIMITS = {
+    name: Item.__table__.c[name].type.length
+    for name in ("name", "standard_name", "location", "barcode", "brands", "quantity")
+}
+
+
 class ItemPhoto(db.Model):
     __tablename__ = "item_photos"
 

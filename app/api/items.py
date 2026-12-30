@@ -6,7 +6,7 @@ from marshmallow import Schema, fields, validate, validates, ValidationError
 from app.domain.items import ITEM_TYPE_VALUES, REMOVAL_REASONS
 from app.domain.expiry import latest_allowed_expiry
 from app.extensions import db, limiter
-from app.models import Item, User
+from app.models import ITEM_TEXT_LIMITS, Item, User
 from app.recognition.service import recognize_item
 from app.logging_config import get_logger
 
@@ -21,7 +21,9 @@ def _check_expiry(value: date) -> None:
 
 
 class ItemCreateSchema(Schema):
-    name = fields.Str(required=True, validate=validate.Length(min=1, max=256))
+    name = fields.Str(
+        required=True, validate=validate.Length(min=1, max=ITEM_TEXT_LIMITS["name"])
+    )
     expiry_date = fields.Date(required=True)
     item_type = fields.Str(load_default="unknown")
 
@@ -38,7 +40,7 @@ class ItemCreateSchema(Schema):
 
 
 class ItemUpdateSchema(Schema):
-    name = fields.Str(validate=validate.Length(min=1, max=256))
+    name = fields.Str(validate=validate.Length(min=1, max=ITEM_TEXT_LIMITS["name"]))
     expiry_date = fields.Date()
     item_type = fields.Str()
 
