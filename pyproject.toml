@@ -24,8 +24,6 @@ dependencies = [
     "pywebpush>=2.3.0",
     "apscheduler>=3.10,<4",
     "google-cloud-storage>=2.0",
-    "playwright>=1.60.0",
-    "yt-dlp>=2026.3.17",
     "pyopenssl>=26.2.0",
 ]
 

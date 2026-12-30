@@ -35,12 +35,12 @@ jobs:
               ARGS="--site $KEY"
               LIMIT_ARG=""
               if [ -n "$LIMIT" ]; then LIMIT_ARG="--limit $LIMIT"; fi
-              uv run python pipeline/run.py $ARGS $LIMIT_ARG
+              uv run --project pipeline python pipeline/run.py $ARGS $LIMIT_ARG
             done
             exit 0
           fi
           if [ -n "$LIMIT" ]; then ARGS="$ARGS --limit $LIMIT"; fi
-          uv run python pipeline/run.py $ARGS
+          uv run --project pipeline python pipeline/run.py $ARGS
 
       - name: Upload staging files for review
         uses: actions/upload-artifact@v4
