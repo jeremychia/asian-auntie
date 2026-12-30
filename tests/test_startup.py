@@ -37,3 +37,33 @@ def test_service_worker_may_control_every_page(client):
 def test_pages_link_static_files_with_a_version(client):
     page = client.get("/login").get_data(as_text=True)
     assert "/static/style.css?v=" in page
+
+
+def test_behind_a_proxy_each_visitor_gets_their_own_address(monkeypatch):
+    import config
+    from app import create_app
+
+    monkeypatch.setattr(config.DevelopmentConfig, "PROXY_HOPS", 1)
+    proxied = create_app()
+
+    @proxied.route("/_address")
+    def address():
+        from flask import request
+
+        return f"{request.remote_addr} {request.scheme}"
+
+    response = proxied.test_client().get(
+        "/_address",
+        headers={
+            # a visitor can write the first entry; the proxy adds the last one
+            "X-Forwarded-For": "198.51.100.9, 203.0.113.5",
+            "X-Forwarded-Proto": "https",
+        },
+    )
+    assert response.get_data(as_text=True) == "203.0.113.5 https"
+
+
+def test_production_trusts_one_proxy():
+    from config import DevelopmentConfig, ProductionConfig
+
+    assert (ProductionConfig.PROXY_HOPS, DevelopmentConfig.PROXY_HOPS) == (1, 0)

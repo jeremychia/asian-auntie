@@ -2,6 +2,7 @@ import os
 import time
 from flask import Flask, g, request
 from flask_login import current_user
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import get_config
 from app.extensions import db, login_manager, bcrypt, jwt, limiter, cors, migrate, csrf
@@ -21,6 +22,9 @@ def create_app():
         instance_relative_config=True,
     )
     app.config.from_object(get_config())
+    if app.config["PROXY_HOPS"]:
+        hops = app.config["PROXY_HOPS"]
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops)
 
     # Create local upload folder only when GCS is not configured
     if not app.config.get("GCS_BUCKET_NAME"):

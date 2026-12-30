@@ -65,6 +65,9 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     REMEMBER_COOKIE_HTTPONLY = True
 
+    # proxies in front of the app whose forwarded address and scheme are trusted
+    PROXY_HOPS = 0
+
     # Logging
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
 
@@ -77,6 +80,8 @@ class ProductionConfig(Config):
     DEBUG = False
     SESSION_COOKIE_SECURE = True
     REMEMBER_COOKIE_SECURE = True
+    # render's load balancer; without this every visitor shares one rate limit
+    PROXY_HOPS = 1
 
     @classmethod
     def validate(cls):
