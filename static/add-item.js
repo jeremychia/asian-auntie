@@ -385,8 +385,8 @@ function fuzzyScore(item, q) {
 
   function selectItem(value) {
     input.value = value;
-    list.hidden = true;
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    list.hidden = true;
   }
 
   input.addEventListener('input', () => renderSuggestions(input.value));
@@ -448,6 +448,7 @@ function fuzzyScore(item, q) {
   function selectItem(value) {
     input.value = value;
     list.hidden = true;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   input.addEventListener('input', () => renderSuggestions(input.value));
@@ -491,8 +492,10 @@ function updateTypeFromIngredient() {
   if (!standardNameEl || !typeEl) return;
 
   const ingredient = standardNameEl.value.trim();
-  if (ingredient && ingredientTypeMap[ingredient]) {
-    typeEl.value = ingredientTypeMap[ingredient];
+  const type = ingredientTypeMap[ingredient];
+  if (ingredient && type && typeEl.value !== type) {
+    typeEl.value = type;
+    typeEl.dispatchEvent(new Event('change'));
   }
 }
 
