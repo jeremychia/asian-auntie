@@ -99,10 +99,10 @@ def create_item():
 
     item = Item(
         user_id=user.id,
-        name=data["name"].strip(),
         item_type=data["item_type"],
         expiry_date=data["expiry_date"],
     )
+    item.set_name(data["name"])
     db.session.add(item)
     db.session.commit()
 
@@ -144,7 +144,7 @@ def update_item(item_id):
         return jsonify({"errors": err.messages}), 422
 
     if "name" in data:
-        item.name = data["name"].strip()
+        item.set_name(data["name"])
     if "expiry_date" in data:
         item.expiry_date = data["expiry_date"]
     if "item_type" in data:
