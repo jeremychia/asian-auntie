@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Audit — Asian Auntie{% endblock %}
+{% block extra_js %}<script src="{{ asset('audit.js') }}"></script>{% endblock %}
 {% block content %}
 
 {# ── SVG icon symbols ────────────────────────────────────────────────────────── #}
@@ -617,28 +618,28 @@
 
       <div class="dqa-verbs">
         <button type="button" class="dqa-verb dqa-verb--still"
-                onclick="submitAudit('checkin')"
+                data-action="checkin"
                 aria-label="Still here — {{ item.name }}">
           <svg><use href="#dq-still"/></svg>
           Still here
           <span class="dqa-verb__hint">Reset the timer</span>
         </button>
         <button type="button" class="dqa-verb dqa-verb--used"
-                onclick="submitAudit('used')"
+                data-action="used"
                 aria-label="Used it up — {{ item.name }}">
           <svg><use href="#dq-used"/></svg>
           Used it up
           <span class="dqa-verb__hint">Remove from pantry</span>
         </button>
         <button type="button" class="dqa-verb dqa-verb--moved"
-                onclick="openMoveDialog()"
+                data-action="move"
                 aria-label="Moved — {{ item.name }}">
           <svg><use href="#dq-move"/></svg>
           Moved
           <span class="dqa-verb__hint">Pick a new zone</span>
         </button>
         <button type="button" class="dqa-verb dqa-verb--tossed"
-                onclick="submitAudit('discard')"
+                data-action="discard"
                 aria-label="Tossed it — {{ item.name }}">
           <svg><use href="#dq-trash"/></svg>
           Tossed it
@@ -660,7 +661,7 @@
                   class="dqa-freq__opt{% if freq == f_id %} dqa-freq__opt--active{% endif %}"
                   role="radio" aria-checked="{{ 'true' if freq == f_id else 'false' }}"
                   data-freq="{{ f_id }}"
-                  onclick="setFreq(this, '{{ f_id }}', {{ item.id }})">
+                  data-item-id="{{ item.id }}">
             <span class="dqa-freq__opt-label">{{ f_label }}</span>
             <span class="dqa-freq__opt-sub">{{ f_sub }}</span>
           </button>
@@ -671,7 +672,7 @@
     </div>{# /dqa-card #}
 
     <div class="dqa-skip-row">
-      <button type="button" class="dqa-skip" onclick="submitAudit('skip')">Skip for now →</button>
+      <button type="button" class="dqa-skip" data-action="skip">Skip for now →</button>
     </div>
 
   </div>{# /dqa-wrap #}
@@ -684,92 +685,16 @@
         {% set all_locations = (['Pantry', 'Fridge', 'Freezer', 'Spice rack', 'Cupboard', 'Counter'] + user_locations) | unique | list %}
         {% for loc in all_locations %}
         <button type="button" class="dqa-move-chip"
-                onclick="selectLocation('{{ loc | lower }}')"
+                data-location="{{ loc | lower }}"
                 aria-label="Move to {{ loc }}">
           {{ loc }}
         </button>
         {% endfor %}
       </div>
-      <button type="button" class="dqa-move-cancel" onclick="closeMoveDialog()">Cancel</button>
+      <button type="button" class="dqa-move-cancel" data-action="move-cancel">Cancel</button>
     </div>
   </dialog>
 
-  <script>
-  (function () {
-    const CSRF = '{{ csrf_token() }}';
-
-    function submitAudit(action, opts) {
-      const card = document.getElementById('audit-card');
-      const form = document.getElementById('audit-form');
-      const exits = {
-        checkin: 'translateX(130%) rotate(8deg)',
-        used:    'translateX(130%) rotate(8deg)',
-        skip:    'translateX(40px)',
-        discard: 'translateX(-130%) rotate(-8deg)',
-        relocate:'translateY(-80px)',
-      };
-      document.getElementById('audit-action').value = action;
-      document.getElementById('audit-new-location').value = (opts && opts.loc) ? opts.loc : '';
-
-      card.style.transition = 'transform 200ms ease-out, opacity 200ms ease-out';
-      card.style.transform  = exits[action] || 'translateX(130%)';
-      card.style.opacity    = '0';
-      setTimeout(function () { form.submit(); }, 210);
-    }
-
-    function openMoveDialog() {
-      document.getElementById('move-dialog').showModal();
-    }
-    function closeMoveDialog() {
-      document.getElementById('move-dialog').close();
-    }
-    function selectLocation(loc) {
-      closeMoveDialog();
-      submitAudit('relocate', { loc: loc });
-    }
-
-    const freqToggle = document.getElementById('freq-toggle');
-    const freqPanel  = document.getElementById('freq-panel');
-    const freqLabel  = document.getElementById('freq-toggle-label');
-    freqToggle.addEventListener('click', function () {
-      const open = freqPanel.hidden;
-      freqPanel.hidden = !open;
-      freqToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      freqLabel.textContent = open ? 'Hide frequency setting' : 'How often do you use this?';
-    });
-
-    function setFreq(btn, freq, itemId) {
-      document.querySelectorAll('.dqa-freq__opt').forEach(function (b) {
-        b.classList.remove('dqa-freq__opt--active');
-        b.setAttribute('aria-checked', 'false');
-      });
-      btn.classList.add('dqa-freq__opt--active');
-      btn.setAttribute('aria-checked', 'true');
-      const fd = new FormData();
-      fd.append('csrf_token', CSRF);
-      fd.append('usage_frequency', freq);
-      fetch('/items/' + itemId + '/frequency', { method: 'POST', body: fd });
-    }
-
-    document.getElementById('move-dialog').addEventListener('click', function (e) {
-      if (e.target === this) closeMoveDialog();
-    });
-
-    document.addEventListener('keydown', function (e) {
-      if (e.key === '1') submitAudit('checkin');
-      else if (e.key === '2') submitAudit('used');
-      else if (e.key === '3') openMoveDialog();
-      else if (e.key === '4') submitAudit('discard');
-      else if (e.key === 's' || e.key === 'S') submitAudit('skip');
-    });
-
-    window.submitAudit = submitAudit;
-    window.openMoveDialog = openMoveDialog;
-    window.closeMoveDialog = closeMoveDialog;
-    window.selectLocation = selectLocation;
-    window.setFreq = setFreq;
-  })();
-  </script>
 
 
   {# ════════════════════════════════════════════════════════════════
@@ -941,29 +866,6 @@
     {% endif %}
 
   </div>
-  <script>
-  (function(){
-    const form = document.getElementById('batch-form');
-    const hint = document.getElementById('batch-change-count');
-    const btn  = document.getElementById('batch-submit');
-    if(!form||!hint) return;
-    function countChanges(){
-      const n = Array.from(form.querySelectorAll('input[type="radio"]:checked'))
-        .filter(r => r.value !== 'checkin').length;
-      hint.textContent = n === 0
-        ? 'No changes yet — all items will be confirmed as still here.'
-        : n + ' item' + (n===1?'':'s') + ' will be updated.';
-    }
-    form.addEventListener('change', countChanges);
-    if(btn) btn.addEventListener('click', function(){
-      if(btn.getAttribute('aria-disabled')) return;
-      btn.setAttribute('aria-disabled','true');
-      btn.style.opacity='0.6';
-      btn.style.pointerEvents='none';
-      form.submit();
-    });
-  })();
-  </script>
 
   {# ════════════════════════════════════════════════════════════════
      BATCH SUMMARY
