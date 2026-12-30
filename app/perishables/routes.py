@@ -142,6 +142,34 @@ _OFF_CATEGORY_MAP: list[tuple[frozenset[str], str]] = [
 
 _VALID_ITEM_TYPES = {k for k, _ in ITEM_TYPES}
 
+_OFF_IMAGE_HOSTS = (
+    "images.openfoodfacts.org",
+    "images.openfoodfacts.net",
+    "static.openfoodfacts.org",
+)
+
+
+def _is_safe_off_image_url(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.scheme == "https" and parsed.netloc in _OFF_IMAGE_HOSTS
+
+
+def _owned_photos(photo_data: list) -> list[dict]:
+    """Keep only this user's uploads and Open Food Facts images; the list comes back from the browser."""
+    own_prefix = f"users/{current_user.id}/"
+    owned = []
+    for photo in photo_data:
+        path = photo.get("path") if isinstance(photo, dict) else None
+        if not isinstance(path, str):
+            continue
+        if (path.startswith(own_prefix) and ".." not in path) or _is_safe_off_image_url(
+            path
+        ):
+            owned.append(photo)
+        else:
+            logger.warning("photo_path_rejected", user_id=current_user.id)
+    return owned
+
 
 def _get_user_item(item_id: int, include_removed: bool = False):
     """Fetch an active item owned by the current user, or 404."""
@@ -285,19 +313,6 @@ def barcode_lookup():
     categories = product.get("categories_tags") or []
     item_type = _map_off_categories(categories)
     shelf_life_days = _SHELF_LIFE_DEFAULTS.get(item_type, 90)
-
-    _OFF_IMAGE_HOSTS = (
-        "images.openfoodfacts.org",
-        "images.openfoodfacts.net",
-        "static.openfoodfacts.org",
-    )
-
-    def _is_safe_off_image_url(url):
-        try:
-            p = urlparse(url)
-            return p.scheme == "https" and p.netloc in _OFF_IMAGE_HOSTS
-        except Exception:
-            return False
 
     image_path = None
     image_url = (
@@ -712,6 +727,9 @@ def add_item():
                 photo_data = json.loads(form.photo_paths_json.data or "[]")
             except (json.JSONDecodeError, TypeError):
                 photo_data = []
+            if not isinstance(photo_data, list):
+                photo_data = []
+            photo_data = _owned_photos(photo_data)
 
             confirm_photo_files = request.files.getlist("confirm_photos")
             confirm_photo_types = request.form.getlist("confirm_photo_types")
