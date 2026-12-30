@@ -1141,8 +1141,7 @@ def mark_used(item_id):
     item = _get_user_item(item_id)
     item_name = item.name
     item_expiry = item.expiry_date.strftime("%-d %b")
-    item.removed_at = datetime.now(timezone.utc)
-    item.removal_reason = "used"
+    item.remove("used")
     db.session.commit()
     logger.info(
         "item_marked_used",
@@ -1164,8 +1163,7 @@ def mark_used(item_id):
 @login_required
 def undo_use(item_id):
     item = _get_user_item(item_id, include_removed=True)
-    item.removed_at = None
-    item.removal_reason = None
+    item.restore()
     db.session.commit()
     logger.info(
         "item_use_undone",
@@ -1187,8 +1185,7 @@ def remove_item(item_id):
     item_name = item.name
     today = date.today()
     days_overdue = (today - item.expiry_date).days if item.expiry_date < today else None
-    item.removed_at = datetime.now(timezone.utc)
-    item.removal_reason = reason
+    item.remove(reason)
     db.session.commit()
     logger.info(
         "item_removed",
@@ -1214,9 +1211,9 @@ def remove_expired():
         .all()
     )
     count = len(expired)
+    now = datetime.now(timezone.utc)
     for item in expired:
-        item.removed_at = datetime.now(timezone.utc)
-        item.removal_reason = "discarded"
+        item.remove("discarded", at=now)
     db.session.commit()
     logger.info("bulk_remove_expired", user_id=current_user.id, count=count)
     flash(f"Removed {count} expired item{'s' if count != 1 else ''}.", "success")
@@ -1269,12 +1266,10 @@ def bulk_action():
 
     if action == "used":
         for item in items:
-            item.removed_at = now
-            item.removal_reason = "used"
+            item.remove("used", at=now)
     elif action == "discard":
         for item in items:
-            item.removed_at = now
-            item.removal_reason = "discarded"
+            item.remove("discarded", at=now)
     elif action == "checkin":
         for item in items:
             item.last_checked_at = now
@@ -1422,11 +1417,9 @@ def audit_commit():
         if action == "checkin":
             item.last_checked_at = now
         elif action == "used":
-            item.removed_at = now
-            item.removal_reason = "used"
+            item.remove("used", at=now)
         elif action == "discard":
-            item.removed_at = now
-            item.removal_reason = "discarded"
+            item.remove("discarded", at=now)
         elif action == "relocate":
             if len(new_location) > 32:
                 abort(400)
@@ -1473,12 +1466,10 @@ def audit_batch_commit():
             item.last_checked_at = now
             stats["checkin"] += 1
         elif action == "used":
-            item.removed_at = now
-            item.removal_reason = "used"
+            item.remove("used", at=now)
             stats["used"] += 1
         elif action == "discard":
-            item.removed_at = now
-            item.removal_reason = "discarded"
+            item.remove("discarded", at=now)
             stats["discard"] += 1
     db.session.commit()
     return render_template("perishables/audit.html", view="batch_summary", stats=stats)

@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from flask_login import UserMixin
+from app.domain.items import REMOVAL_REASONS
 from app.extensions import db
 
 
@@ -92,9 +93,7 @@ class Item(db.Model):
 
     # Soft delete — set on removal, null while in inventory
     removed_at = db.Column(db.DateTime, nullable=True)
-    removal_reason = db.Column(
-        db.String(32), nullable=True
-    )  # "used", "discarded", "unwanted", "mistake"
+    removal_reason = db.Column(db.String(32), nullable=True)  # REMOVAL_REASONS
 
     # Product detail fields — populated from OFF barcode lookup or future OCR
     brands = db.Column(db.String(256), nullable=True)
@@ -128,6 +127,16 @@ class Item(db.Model):
     @property
     def is_active(self):
         return self.removed_at is None
+
+    def remove(self, reason: str, at: datetime | None = None) -> None:
+        if reason not in REMOVAL_REASONS:
+            raise ValueError(f"unknown removal reason: {reason!r}")
+        self.removed_at = at or datetime.now(timezone.utc)
+        self.removal_reason = reason
+
+    def restore(self) -> None:
+        self.removed_at = None
+        self.removal_reason = None
 
     @property
     def has_photo(self):
