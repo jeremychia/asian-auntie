@@ -149,14 +149,39 @@ def test_api_create_item(client, db, access_token, api_user):
     db.session.commit()
 
 
-def test_api_create_item_past_expiry(client, access_token):
+def test_api_create_item_accepts_past_expiry(client, db, access_token):
     past = (date.today() - timedelta(days=1)).isoformat()
     r = client.post(
         "/api/v1/items",
         json={"name": "Old Item", "expiry_date": past, "item_type": "other"},
         headers=auth_headers(access_token),
     )
+    assert r.status_code == 201
+    Item.query.filter_by(id=r.get_json()["id"]).delete()
+    db.session.commit()
+
+
+def test_api_update_item_rejects_expiry_beyond_five_years(
+    client, db, access_token, api_user
+):
+    item = Item(
+        user_id=api_user.id,
+        name="Rice",
+        item_type="dried",
+        expiry_date=date.today(),
+    )
+    db.session.add(item)
+    db.session.commit()
+
+    r = client.patch(
+        f"/api/v1/items/{item.id}",
+        json={"expiry_date": date(date.today().year + 6, 1, 1).isoformat()},
+        headers=auth_headers(access_token),
+    )
+
     assert r.status_code == 422
+    db.session.delete(item)
+    db.session.commit()
 
 
 def test_api_create_item_missing_fields(client, access_token):

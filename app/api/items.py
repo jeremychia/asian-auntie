@@ -14,6 +14,12 @@ api_items_bp = Blueprint("api_items", __name__)
 logger = get_logger(__name__)
 
 
+def _check_expiry(value: date) -> None:
+    """Past dates are allowed so an inventory can include items already expired."""
+    if value > latest_allowed_expiry(date.today()):
+        raise ValidationError("Expiry date cannot be more than 5 years in the future.")
+
+
 class ItemCreateSchema(Schema):
     name = fields.Str(required=True, validate=validate.Length(min=1, max=256))
     expiry_date = fields.Date(required=True)
@@ -28,20 +34,17 @@ class ItemCreateSchema(Schema):
 
     @validates("expiry_date")
     def validate_expiry_date(self, value):
-        today = date.today()
-        if value < today:
-            raise ValidationError("Expiry date cannot be in the past.")
-        max_date = latest_allowed_expiry(today)
-        if value > max_date:
-            raise ValidationError(
-                "Expiry date cannot be more than 5 years in the future."
-            )
+        _check_expiry(value)
 
 
 class ItemUpdateSchema(Schema):
     name = fields.Str(validate=validate.Length(min=1, max=256))
     expiry_date = fields.Date()
     item_type = fields.Str()
+
+    @validates("expiry_date")
+    def validate_expiry_date(self, value):
+        _check_expiry(value)
 
     @validates("item_type")
     def validate_item_type(self, value):
