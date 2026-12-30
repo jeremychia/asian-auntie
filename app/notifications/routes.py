@@ -173,26 +173,33 @@ def delete_account():
         flash("Confirmation text didn't match. Account not deleted.", "error")
         return redirect(url_for("notifications.delete_account_confirm"))
 
-    from app.models import Item, ItemPhoto, RecipeEngagement, RefreshToken
-
-    user_id = current_user.id
+    from app.models import Item, ItemPhoto, RecipeEngagement, RefreshToken, User
     from app.storage import delete_photo_file
 
-    photos = ItemPhoto.query.join(Item).filter(Item.user_id == user_id).all()
-    for photo in photos:
-        delete_photo_file(photo.photo_path)
+    user_id = current_user.id
+    user_item_ids = db.select(Item.id).where(Item.user_id == user_id)
+    photo_paths = [
+        path
+        for (path,) in db.session.query(ItemPhoto.photo_path).filter(
+            ItemPhoto.item_id.in_(user_item_ids)
+        )
+    ]
 
+    # bulk deletes skip the orm cascade, so photo rows go before their items
+    ItemPhoto.query.filter(ItemPhoto.item_id.in_(user_item_ids)).delete(
+        synchronize_session=False
+    )
     RecipeEngagement.query.filter_by(user_id=user_id).delete()
     RefreshToken.query.filter_by(user_id=user_id).delete()
-    # Item cascade deletes ItemPhoto rows via relationship
     Item.query.filter_by(user_id=user_id).delete()
-
-    from app.models import User
-
     user = db.session.get(User, user_id)
     logout_user()
     db.session.delete(user)
     db.session.commit()
+
+    # files go only once the rows are gone, so a failed delete leaves the account whole
+    for path in photo_paths:
+        delete_photo_file(path)
 
     flash(
         "Your account and all your data have been permanently deleted. "
