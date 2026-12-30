@@ -147,7 +147,7 @@
       </button>
     </form>
     <button type="button" class="un-hero__more" aria-label="More actions"
-            onclick="document.getElementById('sheet-{{ hero.id }}').showModal()">⋮</button>
+            data-open-dialog="sheet-{{ hero.id }}">⋮</button>
   </div>
 
   {# ── Details section ───────────────────────────────────────────── #}
@@ -246,7 +246,7 @@
         </div>
       </div>
       <button type="button" class="un-row__menu" aria-label="More options"
-              onclick="document.getElementById('sheet-{{ batch.id }}').showModal()">
+              data-open-dialog="sheet-{{ batch.id }}">
         ⋮
       </button>
     </div>
@@ -273,7 +273,7 @@
   {%- endif -%}
   {% set b_is_open = batch.quantity_state is not none %}
 <dialog id="sheet-{{ batch.id }}" class="id-sheet"
-        onclick="if(event.target===this)this.close()">
+        data-close-on-backdrop>
 <div class="id-sheet__card">
   <div class="v2-sheet-head">
     <p class="v2-sheet-head__title">{% if b_is_open %}Opened batch{% else %}Sealed batch{% endif %}</p>
@@ -289,7 +289,7 @@
       {% for val, label in [('full','Full'),('three_quarters','¾ left'),('half','Half left'),('nearly_gone','Nearly gone')] %}
       <button type="submit" name="quantity_state" value="{{ val }}"
               class="quantity-btn{% if batch.quantity_state == val %} quantity-btn--active{% endif %}"
-              onclick="this.closest('dialog').close()">{{ label }}</button>
+              data-close-dialog>{{ label }}</button>
       {% endfor %}
     </form>
   </div>
@@ -327,7 +327,7 @@
     </button>
   </form>
   <button class="v2-sheet-cancel" type="button"
-          onclick="document.getElementById('sheet-{{ batch.id }}').close()">Cancel</button>
+          data-close-dialog="sheet-{{ batch.id }}">Cancel</button>
 </div>
 </dialog>
 {% endfor %}

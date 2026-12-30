@@ -107,9 +107,7 @@
     {% for photo in item.photos %}
     <button type="button"
             class="id-photo-strip__thumb{% if loop.first %} id-photo-strip__thumb--active{% endif %}"
-            onclick="document.getElementById('id-hero-img').src='{{ photo.photo_url }}';
-                     document.querySelectorAll('.id-photo-strip__thumb').forEach(function(b){b.classList.remove('id-photo-strip__thumb--active')});
-                     this.classList.add('id-photo-strip__thumb--active');"
+            data-hero-src="{{ photo.photo_url }}"
             aria-label="{{ photo.photo_type | replace('_', ' ') | capitalize }}">
       <img src="{{ photo.photo_url }}" alt="{{ photo.photo_type | replace('_', ' ') | capitalize }}" class="id-photo-strip__img"/>
     </button>
@@ -305,7 +303,7 @@
       </button>
     </form>
     <button type="button" class="un-hero__more" aria-label="More actions"
-            onclick="document.getElementById('sheet-{{ item.id }}').showModal()">⋮</button>
+            data-open-dialog="sheet-{{ item.id }}">⋮</button>
   </div>
 
   {# ── Details section ───────────────────────────────────────────── #}
@@ -395,7 +393,7 @@
 {%- else -%}{%- set blabel = item.expiry_date.strftime("%-d %b %Y") -%}
 {%- endif -%}
 <dialog id="sheet-{{ item.id }}" class="id-sheet"
-        onclick="if(event.target===this)this.close()">
+        data-close-on-backdrop>
 <div class="id-sheet__card">
   <div class="v2-sheet-head">
     <p class="v2-sheet-head__title">{% if is_open %}Opened batch{% else %}Sealed batch{% endif %}</p>
@@ -437,9 +435,11 @@
   </form>
 
   <button class="v2-sheet-cancel" type="button"
-          onclick="document.getElementById('sheet-{{ item.id }}').close()">Cancel</button>
+          data-close-dialog="sheet-{{ item.id }}">Cancel</button>
 </div>
 </dialog>
 {% endif %}
 
 {% endblock %}
+
+{% block extra_js %}<script src="{{ asset('item-detail.js') }}"></script>{% endblock %}

@@ -59,5 +59,21 @@ window.Auntie = (() => {
     });
   });
 
+  // dialogs: data-open-dialog="<id>", data-close-dialog (its own dialog, or the id given), dialog[data-close-on-backdrop]
+  document.addEventListener("click", (event) => {
+    const opener = event.target.closest("[data-open-dialog]");
+    if (opener) {
+      document.getElementById(opener.dataset.openDialog)?.showModal();
+      return;
+    }
+    const closer = event.target.closest("[data-close-dialog]");
+    if (closer) {
+      const id = closer.dataset.closeDialog;
+      (id ? document.getElementById(id) : closer.closest("dialog"))?.close();
+      return;
+    }
+    if (event.target.matches("dialog[data-close-on-backdrop]")) event.target.close();
+  });
+
   return { csrfHeaders, subscribeToPush };
 })();
