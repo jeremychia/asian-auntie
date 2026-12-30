@@ -142,6 +142,32 @@ def test_add_item_manual(auth_client, db, user):
     db.session.commit()
 
 
+def test_confirm_drops_photo_paths_owned_by_another_user(auth_client, db, user):
+    import json
+
+    own = f"users/{user.id}/abc_own.jpg"
+    off = "https://images.openfoodfacts.org/images/products/123/front.jpg"
+    photos = [
+        {"path": own, "type": "appearance"},
+        {"path": f"users/{user.id + 1}/def_theirs.jpg", "type": "appearance"},
+        {"path": off, "type": "appearance"},
+    ]
+    auth_client.post(
+        "/items/add",
+        data={
+            "step": "confirm",
+            "name": "Photo Test",
+            "item_type": "sauce",
+            "expiry_date": future_date(60),
+            "photo_paths_json": json.dumps(photos),
+        },
+    )
+    created = Item.query.filter_by(user_id=user.id, name="Photo Test").one()
+    assert [photo.photo_path for photo in created.photos] == [own, off]
+    db.session.delete(created)
+    db.session.commit()
+
+
 def test_item_detail_loads(auth_client, item):
     r = auth_client.get(f"/items/{item.id}")
     assert r.status_code == 200
