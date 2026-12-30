@@ -3,6 +3,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 
 from app.extensions import db, bcrypt, limiter
 from app.models import User
+from app.auth.credentials import user_for_login
 from app.auth.forms import LoginForm, RegisterForm
 from app.logging_config import get_logger
 from app.redirects import same_site_path
@@ -19,8 +20,8 @@ def login():
 
     form = LoginForm()
     if form.validate_on_submit():
-        user = User.query.filter_by(username=form.username.data.strip()).first()
-        if user and bcrypt.check_password_hash(user.password_hash, form.password.data):
+        user = user_for_login(form.username.data, form.password.data)
+        if user:
             login_user(user, remember=form.remember_me.data)
             logger.info("login_success", user_id=user.id)
             if not user.onboarding_done:
