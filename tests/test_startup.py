@@ -27,3 +27,8 @@ def test_pantry_items_not_in_forms():
     assert not hasattr(
         forms, "PANTRY_ITEMS"
     ), "PANTRY_ITEMS should live in pantry_core.items, not app.perishables.forms"
+
+
+def test_service_worker_may_control_every_page(client):
+    response = client.get("/static/sw.js")
+    assert response.headers.get("Service-Worker-Allowed") == "/"

@@ -96,6 +96,9 @@ def create_app():
             duration_ms=duration_ms,
             user_id=user_id,
         )
+        if request.path == "/static/sw.js":
+            # the worker lives in /static/ but has to receive pushes for every page
+            response.headers["Service-Worker-Allowed"] = "/"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
