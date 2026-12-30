@@ -26,3 +26,8 @@ def test_delete_account_removes_items_with_photos(auth_client, db, user):
     db.session.expire_all()
     assert db.session.get(User, user_id) is None
     assert ItemPhoto.query.filter_by(item_id=item_id).count() == 0
+
+
+def test_settings_pages_load(auth_client):
+    for path in ("/settings", "/settings/delete-account", "/items/add?skip=1"):
+        assert auth_client.get(path).status_code == 200, path

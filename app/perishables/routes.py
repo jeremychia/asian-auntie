@@ -29,7 +29,7 @@ from app.perishables.forms import (
     INGREDIENT_TYPE_MAP,
 )
 from app.pantry_data import PANTRY_ITEMS
-from app.notifications.routes import get_user_locations
+from app.domain.locations import user_locations
 from app.recognition.service import recognize_items_multi
 from app.logging_config import get_logger
 from app.ingredient_normalization import normalize_ingredient
@@ -251,7 +251,7 @@ def dashboard():
         key = item.barcode or item.standard_name or item.name
         groups[key].append(item)
 
-    user_locs = get_user_locations(current_user)
+    user_locs = user_locations(current_user)
     location_lookup = {loc.lower(): loc for loc in user_locs}
 
     by_location: dict = OrderedDict()
@@ -337,7 +337,7 @@ def group_detail(group_key):
 def add_item():
     # ── GET: photo capture page (or skip directly to manual form) ─────────────
     if request.method == "GET":
-        user_locs = get_user_locations(current_user)
+        user_locs = user_locations(current_user)
         if request.args.get("skip"):
             return render_template(
                 "perishables/add_item.html",
@@ -398,7 +398,7 @@ def add_item():
                 "perishables/add_item.html",
                 step="manual",
                 form=AddItemForm(),
-                user_locations=get_user_locations(current_user),
+                user_locations=user_locations(current_user),
                 pantry_items=PANTRY_ITEMS,
                 ingredient_type_map=INGREDIENT_TYPE_MAP,
             )
@@ -451,7 +451,7 @@ def add_item():
             photo_items=photo_data,
             expiry_source=expiry_source,
             source="photo",
-            user_locations=get_user_locations(current_user),
+            user_locations=user_locations(current_user),
             pantry_items=PANTRY_ITEMS,
             ingredient_type_map=INGREDIENT_TYPE_MAP,
         )
@@ -510,7 +510,7 @@ def add_item():
             photo_items=photo_data,
             expiry_source="estimated",
             source="barcode",
-            user_locations=get_user_locations(current_user),
+            user_locations=user_locations(current_user),
             pantry_items=PANTRY_ITEMS,
             ingredient_type_map=INGREDIENT_TYPE_MAP,
         )
@@ -622,7 +622,7 @@ def add_item():
             recognition=None,
             photo_items=photo_items,
             source=form.source.data or "photo",
-            user_locations=get_user_locations(current_user),
+            user_locations=user_locations(current_user),
             pantry_items=PANTRY_ITEMS,
             ingredient_type_map=INGREDIENT_TYPE_MAP,
         )
@@ -672,7 +672,7 @@ def add_item():
             "perishables/add_item.html",
             step="manual",
             form=form,
-            user_locations=get_user_locations(current_user),
+            user_locations=user_locations(current_user),
             pantry_items=PANTRY_ITEMS,
             ingredient_type_map=INGREDIENT_TYPE_MAP,
         )
@@ -1191,7 +1191,7 @@ def audit():
             zone=zone,
             item=item,
             progress=progress,
-            user_locations=get_user_locations(current_user),
+            user_locations=user_locations(current_user),
         )
 
     raw_items = (

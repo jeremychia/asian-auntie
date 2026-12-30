@@ -175,6 +175,7 @@ def create_app():
     from app.api.items import api_items_bp
     from app.notifications import notifications_bp
     from app.onboarding import onboarding_bp
+    from app.settings import settings_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
@@ -184,6 +185,7 @@ def create_app():
     app.register_blueprint(api_items_bp, url_prefix="/api/v1")
     app.register_blueprint(notifications_bp)
     app.register_blueprint(onboarding_bp)
+    app.register_blueprint(settings_bp)
 
     @app.context_processor
     def inject_vapid_public_key():
