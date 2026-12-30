@@ -31,3 +31,22 @@ def test_delete_account_removes_items_with_photos(auth_client, db, user):
 def test_settings_pages_load(auth_client):
     for path in ("/settings", "/settings/delete-account", "/items/add?skip=1"):
         assert auth_client.get(path).status_code == 200, path
+
+
+DELETED_WITH_THE_ACCOUNT = {
+    "items",
+    "item_photos",
+    "recipe_engagements",
+    "refresh_tokens",
+}
+
+
+def test_account_deletion_covers_every_table_that_holds_a_users_data(db):
+    # a new table here must also be cleared in settings.routes.delete_account, then listed
+    owners = {"users"}
+    holding_user_data = set()
+    for table in db.metadata.sorted_tables:
+        if {key.column.table.name for key in table.foreign_keys} & owners:
+            holding_user_data.add(table.name)
+            owners.add(table.name)
+    assert holding_user_data == DELETED_WITH_THE_ACCOUNT
