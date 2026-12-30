@@ -5,6 +5,8 @@ from wtforms import StringField, SelectField, SubmitField, HiddenField
 from wtforms.fields import DateField
 from wtforms.validators import DataRequired, Length, ValidationError
 
+from app.domain.expiry import latest_allowed_expiry
+
 
 INGREDIENT_TYPE_MAP: dict[str, str] = {
     # Sauces
@@ -265,8 +267,7 @@ class AddItemForm(FlaskForm):
     submit = SubmitField("Save item")
 
     def validate_expiry_date(self, field):
-        today = date.today()
-        max_date = today.replace(year=today.year + 5)
+        max_date = latest_allowed_expiry(date.today())
         if field.data > max_date:
             raise ValidationError(
                 "Expiry date cannot be more than 5 years in the future."

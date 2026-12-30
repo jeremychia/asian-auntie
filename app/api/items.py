@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from marshmallow import Schema, fields, validate, validates, ValidationError
 
+from app.domain.expiry import latest_allowed_expiry
 from app.extensions import db, limiter
 from app.models import Item, User
 from app.recognition.service import recognize_item
@@ -43,7 +44,7 @@ class ItemCreateSchema(Schema):
         today = date.today()
         if value < today:
             raise ValidationError("Expiry date cannot be in the past.")
-        max_date = today.replace(year=today.year + 5)
+        max_date = latest_allowed_expiry(today)
         if value > max_date:
             raise ValidationError(
                 "Expiry date cannot be more than 5 years in the future."
