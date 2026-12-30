@@ -1,5 +1,7 @@
 """Tests for ingredient normalization logic."""
 
+import pytest
+
 from pantry_core.matching import normalize_ingredient
 
 
@@ -49,3 +51,23 @@ def test_mushrooms_no_false_match():
     result = normalize_ingredient("mushrooms")
     if result is not None:
         assert "mushrooms" in result.lower()
+
+
+@pytest.mark.parametrize("name", ["salt", "bacon", "oysters", "oat flour"])
+def test_letters_in_order_alone_do_not_make_a_match(name):
+    # salt has s, a, l, t in order inside "Shallots", yet it is not shallots
+    assert normalize_ingredient(name) in (None, name.capitalize())
+
+
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("light soya sauce", "Light soy sauce"),
+        ("green chilies", "Green chillies"),
+        ("fish cake, sliced", "Fish cakes"),
+        ("beansprouts", "Bean sprouts"),
+        ("beansprout", "Bean sprouts"),
+    ],
+)
+def test_spelling_variants_still_match(name, expected):
+    assert normalize_ingredient(name) == expected
