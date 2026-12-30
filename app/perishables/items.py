@@ -18,7 +18,7 @@ from flask_login import login_required, current_user
 from app.extensions import db
 from app.models import Item
 from app.domain.items import ITEM_TYPE_VALUES
-from app.pantry_data import PANTRY_ITEMS
+from pantry_core.items import PANTRY_ITEMS
 from app.domain.locations import user_locations
 from app.logging_config import get_logger
 from app.perishables import perishables_bp

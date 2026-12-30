@@ -5,8 +5,16 @@ def test_app_factory_runs(app):
     assert app is not None
 
 
+def test_pantry_core_imports_without_flask():
+    import subprocess
+    import sys
+
+    code = "import sys, pantry_core.matching; assert 'flask' not in sys.modules"
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
 def test_pantry_items_importable_from_canonical_location():
-    from app.pantry_data import PANTRY_ITEMS
+    from pantry_core.items import PANTRY_ITEMS
 
     assert isinstance(PANTRY_ITEMS, list)
     assert len(PANTRY_ITEMS) > 0
@@ -18,4 +26,4 @@ def test_pantry_items_not_in_forms():
     forms = importlib.import_module("app.perishables.forms")
     assert not hasattr(
         forms, "PANTRY_ITEMS"
-    ), "PANTRY_ITEMS should live in app.pantry_data, not app.perishables.forms"
+    ), "PANTRY_ITEMS should live in pantry_core.items, not app.perishables.forms"

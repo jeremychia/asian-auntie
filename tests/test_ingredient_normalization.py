@@ -1,6 +1,6 @@
 """Tests for ingredient normalization logic."""
 
-from app.ingredient_normalization import normalize_ingredient
+from pantry_core.matching import normalize_ingredient
 
 
 def test_exact_match():

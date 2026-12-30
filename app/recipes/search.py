@@ -1,8 +1,8 @@
 import re
 from collections import defaultdict
 
-from app.ingredient_normalization import normalize_ingredient
-from app.pantry_data import PANTRY_ITEMS
+from pantry_core.matching import normalize_ingredient
+from pantry_core.items import PANTRY_ITEMS
 from app.recipes.data import RECIPES
 
 

@@ -21,13 +21,13 @@ from app.perishables.forms import (
     AddItemForm,
     INGREDIENT_TYPE_MAP,
 )
-from app.pantry_data import PANTRY_ITEMS
+from pantry_core.items import PANTRY_ITEMS
 from app.domain.locations import user_locations
 from app.recognition.service import recognize_items_multi
 from app.domain.expiry import SHELF_LIFE_DAYS
 from app.logging_config import get_logger
 from app.perishables import perishables_bp
-from app.ingredient_normalization import normalize_ingredient
+from pantry_core.matching import normalize_ingredient
 
 logger = get_logger(__name__)
 

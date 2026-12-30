@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from flask_login import UserMixin
 from app.domain.items import REMOVAL_REASONS
 from app.extensions import db
-from app.ingredient_normalization import normalize_ingredient
+from pantry_core.matching import normalize_ingredient
 
 
 class User(UserMixin, db.Model):

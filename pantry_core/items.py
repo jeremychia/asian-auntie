@@ -1,9 +1,3 @@
-"""Canonical pantry ingredient list and type map.
-
-Kept in a standalone module with no Flask dependencies so the pipeline
-can import it without triggering the Flask app factory.
-"""
-
 PANTRY_ITEMS = [
     "Active dry yeast",
     "Agar agar",

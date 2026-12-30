@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from app.ingredient_normalization import normalize_ingredient
+from pantry_core.matching import normalize_ingredient
 
 ROOT = Path(__file__).resolve().parent.parent
 STAGING = ROOT / "pipeline/staging/2026-04-25_made_with_lau.py"

@@ -1,8 +1,8 @@
-"""Ingredient normalization — maps raw names to canonical pantry items."""
+"""Map a raw ingredient name to one canonical PANTRY_ITEMS entry."""
 
 from functools import lru_cache
 
-from app.pantry_data import PANTRY_ITEMS
+from pantry_core.items import PANTRY_ITEMS
 
 
 @lru_cache(maxsize=512)
