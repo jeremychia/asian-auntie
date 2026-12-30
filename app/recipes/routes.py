@@ -3,6 +3,7 @@ from datetime import date, datetime, timezone
 from flask import Blueprint, render_template, request, jsonify
 from flask_login import login_required, current_user
 from sqlalchemy.exc import IntegrityError
+from app.domain.recipes import FEEDBACK_VALUES, MADE, NOT_FOR_ME, SKIP_REASONS
 from app.extensions import db
 from app.models import Item, RecipeEngagement
 from app.logging_config import get_logger
@@ -17,6 +18,41 @@ from app.recipes.search import (
 
 recipes_bp = Blueprint("recipes", __name__)
 logger = get_logger(__name__)
+
+
+def _skipped_and_made_recipe_ids(user_id):
+    """The recipes this user said were not for them, and the ones they made."""
+    answers = RecipeEngagement.query.filter(
+        RecipeEngagement.user_id == user_id,
+        RecipeEngagement.feedback.in_(FEEDBACK_VALUES),
+    ).with_entities(RecipeEngagement.recipe_id, RecipeEngagement.feedback)
+    by_feedback = {NOT_FOR_ME: [], MADE: []}
+    for recipe_id, feedback in answers:
+        by_feedback[feedback].append(recipe_id)
+    return by_feedback[NOT_FOR_ME], by_feedback[MADE]
+
+
+def _engagement_for(recipe_id):
+    """This user's engagement row for the recipe, added to the session if new."""
+    engagement = RecipeEngagement.query.filter_by(
+        user_id=current_user.id, recipe_id=recipe_id
+    ).first()
+    if engagement is None:
+        engagement = RecipeEngagement(
+            user_id=current_user.id, recipe_id=recipe_id, view_count=0, click_count=0
+        )
+        db.session.add(engagement)
+    engagement.engaged_at = datetime.now(timezone.utc)
+    return engagement
+
+
+def _save_engagement():
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "Conflict"}), 409
+    return None
 
 
 def _ingredient_names(pantry_items):
@@ -53,18 +89,7 @@ def index():
     import json as _json
 
     pantry_items = _get_pantry_items(current_user)
-    skipped_ids = [
-        e.recipe_id
-        for e in RecipeEngagement.query.filter_by(
-            user_id=current_user.id, feedback="not_for_me"
-        ).all()
-    ]
-    made_ids = [
-        e.recipe_id
-        for e in RecipeEngagement.query.filter_by(
-            user_id=current_user.id, feedback="yes_made"
-        ).all()
-    ]
+    skipped_ids, made_ids = _skipped_and_made_recipe_ids(current_user.id)
     cuisine_prefs = (
         _json.loads(current_user.cuisine_prefs) if current_user.cuisine_prefs else []
     )
@@ -202,8 +227,6 @@ def search():
     return jsonify({"results": page_results, "total": total, "has_more": has_more})
 
 
-_VALID_FEEDBACK = {"yes_made", "not_for_me"}
-_VALID_SKIP_REASONS = {"too_complex", "missing_key_ingredient", "not_my_taste"}
 _RECIPE_IDS = {r["id"] for r in RECIPES}
 
 
@@ -222,18 +245,7 @@ def detail(recipe_id: str):
     if not scored_recipe:
         scored_recipe = recipe
 
-    skipped_ids = [
-        e.recipe_id
-        for e in RecipeEngagement.query.filter_by(
-            user_id=current_user.id, feedback="not_for_me"
-        ).all()
-    ]
-    made_ids = [
-        e.recipe_id
-        for e in RecipeEngagement.query.filter_by(
-            user_id=current_user.id, feedback="yes_made"
-        ).all()
-    ]
+    skipped_ids, made_ids = _skipped_and_made_recipe_ids(current_user.id)
 
     return render_template(
         "recipes/detail.html",
@@ -249,26 +261,10 @@ def track_view(recipe_id: str):
     if recipe_id not in _RECIPE_IDS:
         return jsonify({"error": "Recipe not found"}), 404
 
-    existing = RecipeEngagement.query.filter_by(
-        user_id=current_user.id, recipe_id=recipe_id
-    ).first()
-
-    if existing:
-        existing.view_count += 1
-        existing.engaged_at = datetime.now(timezone.utc)
-    else:
-        engagement = RecipeEngagement(
-            user_id=current_user.id,
-            recipe_id=recipe_id,
-            view_count=1,
-        )
-        db.session.add(engagement)
-
-    try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        return jsonify({"error": "Conflict"}), 409
+    _engagement_for(recipe_id).view_count += 1
+    conflict = _save_engagement()
+    if conflict:
+        return conflict
 
     return jsonify({"ok": True})
 
@@ -279,26 +275,11 @@ def track_click(recipe_id: str):
     if recipe_id not in _RECIPE_IDS:
         return jsonify({"error": "Recipe not found"}), 404
 
-    existing = RecipeEngagement.query.filter_by(
-        user_id=current_user.id, recipe_id=recipe_id
-    ).first()
-
-    if existing:
-        existing.click_count = (existing.click_count or 0) + 1
-        existing.engaged_at = datetime.now(timezone.utc)
-    else:
-        engagement = RecipeEngagement(
-            user_id=current_user.id,
-            recipe_id=recipe_id,
-            click_count=1,
-        )
-        db.session.add(engagement)
-
-    try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        return jsonify({"error": "Conflict"}), 409
+    engagement = _engagement_for(recipe_id)
+    engagement.click_count = (engagement.click_count or 0) + 1
+    conflict = _save_engagement()
+    if conflict:
+        return conflict
 
     return jsonify({"ok": True})
 
@@ -313,33 +294,17 @@ def feedback(recipe_id: str):
     fb = data.get("feedback")
     skip_reason = data.get("skip_reason")
 
-    if fb not in _VALID_FEEDBACK:
+    if fb not in FEEDBACK_VALUES:
         return jsonify({"error": "Invalid feedback value"}), 422
-    if skip_reason is not None and skip_reason not in _VALID_SKIP_REASONS:
+    if skip_reason is not None and skip_reason not in SKIP_REASONS:
         return jsonify({"error": "Invalid skip_reason value"}), 422
 
-    existing = RecipeEngagement.query.filter_by(
-        user_id=current_user.id, recipe_id=recipe_id
-    ).first()
-
-    if existing:
-        existing.feedback = fb
-        existing.skip_reason = skip_reason if fb == "not_for_me" else None
-        existing.engaged_at = datetime.now(timezone.utc)
-    else:
-        engagement = RecipeEngagement(
-            user_id=current_user.id,
-            recipe_id=recipe_id,
-            feedback=fb,
-            skip_reason=skip_reason if fb == "not_for_me" else None,
-        )
-        db.session.add(engagement)
-
-    try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        return jsonify({"error": "Conflict"}), 409
+    engagement = _engagement_for(recipe_id)
+    engagement.feedback = fb
+    engagement.skip_reason = skip_reason if fb == NOT_FOR_ME else None
+    conflict = _save_engagement()
+    if conflict:
+        return conflict
 
     logger.info(
         "recipe_feedback",
