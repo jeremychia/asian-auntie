@@ -23,6 +23,7 @@ from typing import Optional
 
 from app.domain.expiry import MAX_EXPIRY_YEARS
 from app.domain.items import ITEM_TYPE_VALUES, ITEM_TYPES
+from app.images import jpeg_bytes, upright_image
 from app.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -255,18 +256,10 @@ def _call_vision_api(
 
 
 def _resize_image(image_bytes: bytes, max_size: int = 512) -> bytes:
-    """Resize image to max_size x max_size to reduce API token cost."""
+    """Upright and small, to read labels and keep the api cost down; the original when it is not a picture."""
     try:
-        from PIL import Image
-        import io
-
-        img = Image.open(io.BytesIO(image_bytes))
-        img.thumbnail((max_size, max_size), Image.LANCZOS)
-        output = io.BytesIO()
-        img.save(output, format="JPEG", quality=85)
-        return output.getvalue()
+        return jpeg_bytes(upright_image(image_bytes, max_size), quality=85)
     except Exception:
-        # If Pillow fails, send original — don't break the flow
         return image_bytes
 
 

@@ -1,13 +1,12 @@
 """Turning uploads into stored, compressed photo files and ItemPhoto rows."""
 
 import hashlib
-from io import BytesIO
-
 from flask_login import current_user
-from PIL import Image
+from PIL import UnidentifiedImageError
 from werkzeug.utils import secure_filename
 
 from app.extensions import db
+from app.images import jpeg_bytes, upright_image
 from app.integrations import open_food_facts as off
 from app.logging_config import get_logger
 from app.models import ItemPhoto
@@ -16,6 +15,7 @@ from app.storage import save_photo_file
 logger = get_logger(__name__)
 
 MAX_PHOTO_KB = 100
+MAX_PHOTO_SIDE = 1280
 
 
 def owned_photos(photo_data: list) -> list[dict]:
@@ -34,25 +34,13 @@ def owned_photos(photo_data: list) -> list[dict]:
 
 
 def save_compressed(image_bytes: bytes, original_filename: str) -> str:
-    """Store the image as a jpeg under MAX_PHOTO_KB in the user's folder and return its path."""
+    """Store the picture upright as a jpeg under MAX_PHOTO_KB in the user's folder and return its path."""
+    image = upright_image(image_bytes, MAX_PHOTO_SIDE)
     quality = 85
-
-    try:
-        img = Image.open(BytesIO(image_bytes))
-        if img.mode in ("RGBA", "LA", "P"):
-            img = img.convert("RGB")
-
-        compressed_buffer = BytesIO()
-        img.save(compressed_buffer, format="JPEG", quality=quality, optimize=True)
-        compressed_bytes = compressed_buffer.getvalue()
-
-        while len(compressed_bytes) > MAX_PHOTO_KB * 1024 and quality > 50:
-            quality -= 5
-            compressed_buffer = BytesIO()
-            img.save(compressed_buffer, format="JPEG", quality=quality, optimize=True)
-            compressed_bytes = compressed_buffer.getvalue()
-    except Exception:
-        compressed_bytes = image_bytes
+    compressed_bytes = jpeg_bytes(image, quality)
+    while len(compressed_bytes) > MAX_PHOTO_KB * 1024 and quality > 50:
+        quality -= 5
+        compressed_bytes = jpeg_bytes(image, quality)
 
     filename = secure_filename(original_filename) or "photo.jpg"
     if not filename.lower().endswith((".jpg", ".jpeg")):
@@ -78,16 +66,15 @@ def save_uploads(uploads, photo_types: list[str] | None = None) -> list[dict]:
         image_bytes = upload.read()
         if not image_bytes:
             continue
+        try:
+            path = save_compressed(image_bytes, upload.filename)
+        except UnidentifiedImageError:
+            logger.warning("photo_upload_not_a_picture", user_id=current_user.id)
+            continue
         photo_type = photo_types[index] if index < len(photo_types) else "appearance"
         if photo_type not in ItemPhoto.VALID_TYPES:
             photo_type = "appearance"
-        saved.append(
-            {
-                "path": save_compressed(image_bytes, upload.filename),
-                "type": photo_type,
-                "bytes": image_bytes,
-            }
-        )
+        saved.append({"path": path, "type": photo_type, "bytes": image_bytes})
     return saved
 
 
