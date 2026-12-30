@@ -19,6 +19,11 @@ recipes_bp = Blueprint("recipes", __name__)
 logger = get_logger(__name__)
 
 
+def _ingredient_names(pantry_items):
+    """The name each item is matched to recipes by: its pantry ingredient, else what the user typed."""
+    return [item.standard_name or item.name for item in pantry_items]
+
+
 def _get_pantry_items(user, include_expired_days=None):
     """Get pantry items, optionally including expired items within N days."""
     today = date.today()
@@ -66,6 +71,7 @@ def index():
     return render_template(
         "recipes/index.html",
         pantry_items=pantry_items,
+        pantry_names=_ingredient_names(pantry_items),
         pantry_vocab=PANTRY_ITEMS,
         skipped_ids=skipped_ids,
         made_ids=made_ids,
@@ -210,7 +216,7 @@ def detail(recipe_id: str):
 
     recipe = RECIPES[recipe_idx]
     pantry_items = _get_pantry_items(current_user)
-    user_ingredients = [item.standard_name or item.name for item in pantry_items]
+    user_ingredients = _ingredient_names(pantry_items)
     scored_recipe = score_recipe(recipe, recipe_idx, user_ingredients)
 
     if not scored_recipe:
@@ -350,5 +356,5 @@ def feedback(recipe_id: str):
 @login_required
 def get_pantry_items():
     pantry_items = _get_pantry_items(current_user)
-    items = [item.standard_name or item.name for item in pantry_items]
+    items = _ingredient_names(pantry_items)
     return jsonify({"items": items})
