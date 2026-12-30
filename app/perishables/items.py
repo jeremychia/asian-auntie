@@ -3,7 +3,6 @@
 import json
 from collections import defaultdict, OrderedDict
 from datetime import datetime, timezone, date
-from urllib.parse import urlparse
 from flask import (
     abort,
     render_template,
@@ -22,14 +21,10 @@ from pantry_core.items import PANTRY_ITEMS
 from app.domain.locations import user_locations
 from app.logging_config import get_logger
 from app.perishables import perishables_bp
+from app.redirects import same_site_path
 from app.perishables.forms import ItemFieldsForm
 
 logger = get_logger(__name__)
-
-
-def _safe_next(url):
-    parsed = urlparse(url)
-    return url if (url and not parsed.netloc and url.startswith("/")) else None
 
 
 @perishables_bp.route("/")
@@ -239,7 +234,7 @@ def update_quantity_state(item_id):
     item.quantity_state = new_state
     db.session.commit()
     return redirect(
-        _safe_next(request.form.get("next"))
+        same_site_path(request.form.get("next"))
         or url_for("perishables.item_detail", item_id=item_id)
     )
 
@@ -266,7 +261,7 @@ def update_item(item_id):
     )
     db.session.commit()
     return redirect(
-        _safe_next(request.form.get("next"))
+        same_site_path(request.form.get("next"))
         or url_for("perishables.item_detail", item_id=item_id)
     )
 

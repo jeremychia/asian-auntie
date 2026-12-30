@@ -1,4 +1,3 @@
-from urllib.parse import urlparse
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_user, logout_user, login_required, current_user
 
@@ -6,14 +5,10 @@ from app.extensions import db, bcrypt, limiter
 from app.models import User
 from app.auth.forms import LoginForm, RegisterForm
 from app.logging_config import get_logger
+from app.redirects import same_site_path
 
 auth_bp = Blueprint("auth", __name__)
 logger = get_logger(__name__)
-
-
-def _is_safe_next_url(target):
-    parsed_url = urlparse(target)
-    return not parsed_url.netloc and target.startswith("/")
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
@@ -30,8 +25,8 @@ def login():
             logger.info("login_success", user_id=user.id)
             if not user.onboarding_done:
                 return redirect(url_for("onboarding.index"))
-            next_page = request.args.get("next")
-            if next_page and _is_safe_next_url(next_page):
+            next_page = same_site_path(request.args.get("next"))
+            if next_page:
                 return redirect(next_page)
             return redirect(url_for("perishables.dashboard"))
         else:
