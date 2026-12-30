@@ -21,7 +21,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Optional
 
-from app.domain.items import ITEM_TYPE_VALUES
+from app.domain.expiry import MAX_EXPIRY_YEARS
+from app.domain.items import ITEM_TYPE_VALUES, ITEM_TYPES
 from app.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -32,7 +33,7 @@ You are a food item recognition assistant for an Asian pantry management app.
 Analyse the image and return a JSON object with exactly these fields:
 {
   "name": "<item name, e.g. 'Fish sauce' or 'Gochujang'>",
-  "item_type": "<one of: sauce, oil, spice, condiment, produce, dried, tofu, seafood, dairy, other, unknown>",
+  "item_type": "<one of: {item_types}>",
   "confidence": <float between 0.0 and 1.0>,
   "shelf_life_days": <integer estimate of shelf life in days, or null if unknown>,
   "printed_expiry_date": "<ISO date string YYYY-MM-DD if a printed best-before or expiry date is visible on the packaging, otherwise null>"
@@ -43,7 +44,9 @@ Rules:
 - item_type must be exactly one of the listed values.
 - printed_expiry_date must be in YYYY-MM-DD format or null.
 - Return only the JSON object, no additional text.
-"""
+""".replace(
+    "{item_types}", ", ".join(value for value, _ in ITEM_TYPES)
+)
 
 
 @dataclass
@@ -54,6 +57,43 @@ class RecognitionResult:
     shelf_life_days: Optional[int]
     printed_expiry_date: Optional[date]
     cache_hit: bool
+
+
+def _result_from_json(data: dict, cache_hit: bool) -> RecognitionResult:
+    """A result from the model's answer, with anything unusable replaced by "not known"."""
+    name = data.get("name")
+    name = (name.strip() or None) if isinstance(name, str) else None
+
+    item_type = data.get("item_type")
+    if item_type not in ITEM_TYPE_VALUES:
+        item_type = "unknown"
+
+    try:
+        confidence = min(max(float(data.get("confidence") or 0.0), 0.0), 1.0)
+    except (TypeError, ValueError):
+        confidence = 0.0
+
+    shelf_life_days = data.get("shelf_life_days")
+    if not (
+        isinstance(shelf_life_days, int)
+        and not isinstance(shelf_life_days, bool)
+        and 0 < shelf_life_days <= MAX_EXPIRY_YEARS * 365
+    ):
+        shelf_life_days = None
+
+    try:
+        printed_expiry_date = date.fromisoformat(data.get("printed_expiry_date"))
+    except (TypeError, ValueError):
+        printed_expiry_date = None
+
+    return RecognitionResult(
+        name=name,
+        item_type=item_type,
+        confidence=confidence,
+        shelf_life_days=shelf_life_days,
+        printed_expiry_date=printed_expiry_date,
+        cache_hit=cache_hit,
+    )
 
 
 def _stub_result() -> RecognitionResult:
@@ -200,27 +240,7 @@ def _call_vision_api(
     latency_ms = round((time.monotonic() - start) * 1000)
 
     raw = response.choices[0].message.content
-    data = json.loads(_extract_json(raw))
-
-    printed_expiry = None
-    if data.get("printed_expiry_date"):
-        try:
-            printed_expiry = date.fromisoformat(data["printed_expiry_date"])
-        except ValueError:
-            pass
-
-    item_type = data.get("item_type", "unknown")
-    if item_type not in ITEM_TYPE_VALUES:
-        item_type = "unknown"
-
-    result = RecognitionResult(
-        name=data.get("name"),
-        item_type=item_type,
-        confidence=float(data.get("confidence", 0.0)),
-        shelf_life_days=data.get("shelf_life_days"),
-        printed_expiry_date=printed_expiry,
-        cache_hit=False,
-    )
+    result = _result_from_json(json.loads(_extract_json(raw)), cache_hit=False)
 
     logger.info(
         "recognition_api_call",
@@ -259,30 +279,23 @@ def _extract_json(text: str) -> str:
 
 
 def _get_cached_result(image_hash: str) -> Optional[RecognitionResult]:
-    """Check DB cache for a previous recognition result for this image."""
-    try:
-        from app.models import RecognitionCache
+    """A previous result for this image, if one was saved."""
+    from app.extensions import db
+    from app.models import RecognitionCache
 
+    try:
         record = RecognitionCache.query.filter_by(image_hash=image_hash).first()
-        if record:
-            data = json.loads(record.result_json)
-            printed_expiry = None
-            if data.get("printed_expiry_date"):
-                try:
-                    printed_expiry = date.fromisoformat(data["printed_expiry_date"])
-                except ValueError:
-                    pass
-            return RecognitionResult(
-                name=data.get("name"),
-                item_type=data.get("item_type", "unknown"),
-                confidence=float(data.get("confidence", 0.0)),
-                shelf_life_days=data.get("shelf_life_days"),
-                printed_expiry_date=printed_expiry,
-                cache_hit=False,
-            )
-    except Exception:
-        pass
-    return None
+    except Exception as exc:
+        db.session.rollback()
+        logger.warning("recognition_cache_read_failed", error=str(exc))
+        return None
+    if record is None:
+        return None
+    try:
+        data = json.loads(record.result_json)
+    except ValueError:
+        return None
+    return _result_from_json(data, cache_hit=False)
 
 
 def _save_to_cache(image_hash: str, result: RecognitionResult):
@@ -308,4 +321,5 @@ def _save_to_cache(image_hash: str, result: RecognitionResult):
         db.session.add(record)
         db.session.commit()
     except Exception as exc:
+        db.session.rollback()
         logger.warning("recognition_cache_write_failed", error=str(exc))
