@@ -61,3 +61,41 @@ def test_cached_answers_saved_before_these_checks_are_cleaned_on_read(db):
     db.session.commit()
     cached = _get_cached_result("a" * 64)
     assert (cached.name, cached.shelf_life_days) == ("Tofu", None)
+
+
+def test_photos_stop_being_read_once_the_time_budget_is_spent(monkeypatch):
+    from app.recognition import service
+
+    clock = [0.0]
+    calls = []
+
+    def slow_recognition(image_bytes):
+        calls.append(image_bytes)
+        clock[0] += 40  # a slow provider: 40 seconds a photo
+        return service._stub_result()
+
+    monkeypatch.setattr(service.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(service, "recognize_item", slow_recognition)
+
+    service.recognize_items_multi([(b"a", "label"), (b"b", "label"), (b"c", "label")])
+    assert calls == [b"a", b"b"]
+
+
+def test_vision_calls_do_not_retry(monkeypatch):
+    import openai
+
+    from app.recognition import service
+
+    made = {}
+
+    class RecordingClient:
+        def __init__(self, **settings):
+            made.update(settings)
+            raise RuntimeError("stop before the network")
+
+    monkeypatch.setattr(openai, "OpenAI", RecordingClient)
+    try:
+        service._call_vision_api("key", None, "model", "groq", b"x", "hash")
+    except RuntimeError:
+        pass
+    assert (made["max_retries"], made["timeout"]) == (0, 20)

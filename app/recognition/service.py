@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from dataclasses import dataclass
 from datetime import date
 from typing import Optional
@@ -27,6 +28,10 @@ from app.images import jpeg_bytes, upright_image
 from app.logging_config import get_logger
 
 logger = get_logger(__name__)
+
+# adding an item waits for every photo, and gunicorn ends a request after 120 seconds
+VISION_TIMEOUT_SECONDS = 20
+RECOGNITION_BUDGET_SECONDS = 60
 
 RECOGNITION_PROMPT = """
 You are a food item recognition assistant for an Asian pantry management app.
@@ -123,7 +128,15 @@ def recognize_items_multi(photos: list[tuple[bytes, str]]) -> RecognitionResult:
     if len(photos) == 1:
         return recognize_item(photos[0][0])
 
-    results = [(recognize_item(img_bytes), ptype) for img_bytes, ptype in photos]
+    deadline = time.monotonic() + RECOGNITION_BUDGET_SECONDS
+    results = []
+    for img_bytes, ptype in photos:
+        if results and time.monotonic() > deadline:
+            logger.warning(
+                "recognition_budget_spent", skipped_photos=len(photos) - len(results)
+            )
+            break
+        results.append((recognize_item(img_bytes), ptype))
 
     barcode_results = [r for r, t in results if t == "barcode" and r.confidence >= 0.6]
     if barcode_results:
@@ -208,7 +221,12 @@ def _call_vision_api(
     import time
     from openai import OpenAI
 
-    client = OpenAI(api_key=api_key, base_url=base_url, timeout=30.0)
+    client = OpenAI(
+        api_key=api_key,
+        base_url=base_url,
+        timeout=VISION_TIMEOUT_SECONDS,
+        max_retries=0,
+    )
 
     resized = _resize_image(image_bytes)
     b64_image = base64.b64encode(resized).decode("utf-8")
