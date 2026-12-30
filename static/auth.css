@@ -1,0 +1,62 @@
+/* log in and register: rules used only there; shared rules live in style.css */
+
+body:has(.auth-wrap) {
+  background: var(--accent-bg);
+}
+
+/* ═══════════════════════════════════════════════════
+   Auth pages
+═══════════════════════════════════════════════════ */
+.auth-wrap {
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.5rem;
+  background: var(--accent-bg);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 2rem;
+  box-shadow: var(--shadow-md);
+}
+
+.auth-card h1 {
+  font-size: var(--font-title);
+  font-weight: 700;
+  margin: 0 0 0.75rem;
+  letter-spacing: -0.02em;
+}
+
+.auth-subtitle {
+  font-size: var(--font-md);
+  color: var(--text-muted);
+  margin: 0 0 1.5rem;
+  line-height: 1.4;
+}
+
+.auth-footer {
+  text-align: center;
+  margin-top: 1.25rem;
+  font-size: var(--font-md);
+  color: var(--text-muted);
+}
+.auth-footer a {
+  color: var(--brand);
+  font-weight: 500;
+  text-decoration: none;
+}
+.auth-footer a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 1.5rem;
+    border-radius: var(--r-lg);
+  }
+}
