@@ -22,7 +22,7 @@ from app.perishables.forms import (
     INGREDIENT_TYPE_MAP,
 )
 from pantry_core.items import PANTRY_ITEMS
-from app.domain.locations import user_locations
+from app.domain.locations import location_code, user_locations
 from app.recognition.service import recognize_items_multi
 from app.domain.expiry import SHELF_LIFE_DAYS
 from app.logging_config import get_logger
@@ -282,9 +282,7 @@ def _confirm_step():
             expiry_date=form.expiry_date.data,
             confidence_score=confidence_score,
             cache_hit=cache_hit,
-            location=(
-                form.location.data.strip().lower() if form.location.data else None
-            ),
+            location=location_code(form.location.data),
             barcode=form.barcode.data or None,
             brands=form.brands.data or None,
             quantity=form.quantity.data or None,
@@ -361,7 +359,7 @@ def _manual_step():
             user_id=current_user.id,
             item_type=form.item_type.data,
             expiry_date=form.expiry_date.data,
-            location=form.location.data or None,
+            location=location_code(form.location.data),
             barcode=(form.barcode.data.strip() or None if form.barcode.data else None),
         )
         item.set_name(form.name.data, form.standard_name.data)

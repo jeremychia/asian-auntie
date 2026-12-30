@@ -24,7 +24,7 @@ from app.domain.items import (
     USAGE_FREQUENCIES,
 )
 from pantry_core.items import PANTRY_ITEMS
-from app.domain.locations import user_locations
+from app.domain.locations import location_code, user_locations
 from app.logging_config import get_logger
 from app.perishables import perishables_bp
 from app.redirects import same_site_path
@@ -262,7 +262,7 @@ def update_item(item_id):
     item.set_name(form.name.data, form.standard_name.data or "")
     item.expiry_date = form.expiry_date.data
     item.item_type = form.item_type.data
-    item.location = (form.location.data or "").lower() or None
+    item.location = location_code(form.location.data)
     item.barcode = form.barcode.data or None
     item.brands = form.brands.data or None
     item.quantity = form.quantity.data or None
