@@ -30,6 +30,7 @@ uv run python pipeline/run.py --site rasa_malaysia --no-cache
 uv run python pipeline/run.py --list-sites
 """
 
+import os
 import sys
 import pathlib
 import argparse
@@ -45,7 +46,7 @@ def _ts() -> str:
 # Allow running as a script from project root without installing the package.
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
-from pipeline.sites import SITES  # noqa: E402
+from pipeline.sites import SITES, needs_anthropic_key  # noqa: E402
 from pipeline.fetch import fetch  # noqa: E402
 from pipeline.discover import (  # noqa: E402
     discover_via_categories,
@@ -304,6 +305,17 @@ def main():
         sys.exit(1)
 
     site = SITES[args.site]
+
+    if (
+        needs_anthropic_key(site)
+        and not args.discover_only
+        and not os.environ.get("ANTHROPIC_API_KEY")
+    ):
+        print(
+            f"'{args.site}' is read by Claude and needs ANTHROPIC_API_KEY.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     if args.discover_only:
         count = 0

@@ -26,13 +26,13 @@ jobs:
         env:
           SITE: ${{ github.event.inputs.site }}
           LIMIT: ${{ github.event.inputs.limit }}
-          # youtube sites need it to read video transcripts
+          # optional; without it, sites read by claude are skipped
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           if [ -n "$SITE" ]; then
             SITE_KEYS="$SITE"
           else
-            SITE_KEYS=$(uv run --project pipeline python -c "import sys; sys.path.insert(0, '.'); from pipeline.sites import SITES; print(' '.join(SITES))")
+            SITE_KEYS=$(uv run --project pipeline python pipeline/scrapable_sites.py)
           fi
           LIMIT_ARG=""
           if [ -n "$LIMIT" ]; then LIMIT_ARG="--limit $LIMIT"; fi

@@ -157,3 +157,8 @@ SITES: dict[str, dict] = {
         "max_videos": 800,
     },
 }
+
+
+def needs_anthropic_key(site: dict) -> bool:
+    """YouTube sites without a parseable description are read by Claude, which needs ANTHROPIC_API_KEY."""
+    return site["discovery"] == "youtube" and site.get("extraction", "llm") == "llm"
