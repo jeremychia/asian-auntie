@@ -702,3 +702,37 @@ def test_barcode_confirm_shows_the_stored_photo(auth_client, user):
     )
     assert r.status_code == 200
     assert f"/uploads/users/{user.id}/abc_front.jpg".encode() in r.data
+
+
+def test_photo_step_fills_the_confirm_card_from_recognition(auth_client, monkeypatch):
+    import io
+
+    from PIL import Image
+
+    from app.perishables import add
+    from app.recognition.service import RecognitionResult
+
+    monkeypatch.setattr(
+        add,
+        "recognize_items_multi",
+        lambda photos: RecognitionResult(
+            name="Fish sauce",
+            item_type="condiment",
+            confidence=0.9,
+            shelf_life_days=None,
+            printed_expiry_date=None,
+            cache_hit=False,
+        ),
+    )
+    image = io.BytesIO()
+    Image.new("RGB", (10, 10)).save(image, format="JPEG")
+    image.seek(0)
+
+    r = auth_client.post(
+        "/items/add",
+        data={"step": "photo", "photos": (image, "bottle.jpg")},
+        content_type="multipart/form-data",
+    )
+
+    assert r.status_code == 200
+    assert b'value="Fish sauce"' in r.data
