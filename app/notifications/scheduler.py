@@ -1,14 +1,8 @@
-"""
-Notification scheduler — runs once daily (19:00 local server time).
+"""Daily expiry reminders, sent at 19:00 UTC.
 
-For each user with notifications enabled, finds items expiring before or on
-the next cooking day after today, and sends at most 2 push notifications.
-
-Cooking-day logic (MANAGE-003):
-  - User stores cooking_days as a JSON list of weekday ints (0=Mon, 6=Sun).
-  - Notify the evening before the nearest cooking day where an item expires
-    before the *following* cooking day.
-  - If cooking_days is null, fall back to a 3-day window.
+A user with cooking days (weekday numbers, 0 = Monday) hears from us only on the evening
+before one. A user without them hears every evening about items expiring in the next 3 days.
+Each user gets at most 2 reminders a run, soonest expiry first.
 """
 
 import json
@@ -36,49 +30,31 @@ def _next_cooking_day(from_date: date, cooking_days: list[int]) -> date | None:
     return None
 
 
-def _cooking_day_window(cooking_days: list[int]) -> tuple[date, date]:
-    """
-    Return (notify_start, notify_end) — items expiring in [notify_start, notify_end]
-    should be notified about tonight.
+def reminder_window(
+    today: date, cooking_days: list[int] | None
+) -> tuple[date, date, date | None] | None:
+    """The first and last expiry dates to remind about tonight, and the cooking day they are for.
 
-    The window spans: tomorrow through the cooking day *after* the next cooking day,
-    so we catch items the user can use on the upcoming cooking day.
+    None on an evening that is not the night before a cooking day.
     """
-    today = date.today()
     tomorrow = today + timedelta(days=1)
-    next_cd = _next_cooking_day(tomorrow, cooking_days)
-    if next_cd is None:
-        # Fallback: 3-day window
-        return tomorrow, today + timedelta(days=3)
-    following_cd = _next_cooking_day(next_cd + timedelta(days=1), cooking_days)
-    window_end = (following_cd - timedelta(days=1)) if following_cd else next_cd
-    return tomorrow, window_end
-
-
-def _fallback_window() -> tuple[date, date]:
-    today = date.today()
-    return today + timedelta(days=1), today + timedelta(days=3)
+    if not cooking_days:
+        return tomorrow, today + timedelta(days=3), None
+    if tomorrow.weekday() not in cooking_days:
+        return None
+    following = _next_cooking_day(tomorrow + timedelta(days=1), cooking_days)
+    return tomorrow, following - timedelta(days=1), tomorrow
 
 
 def _format_notification(
-    item_name: str, expiry: date, cooking_day: date | None
+    item_name: str, expiry: date, cooking_day: date | None, today: date
 ) -> tuple[str, str]:
-    today = date.today()
     days_left = (expiry - today).days
-
-    if days_left == 0:
-        urgency = "expires today"
-    elif days_left == 1:
-        urgency = "expires tomorrow"
-    else:
-        urgency = f"expires in {days_left} days"
-
+    urgency = "expires tomorrow" if days_left == 1 else f"expires in {days_left} days"
     if cooking_day:
-        day_name = cooking_day.strftime("%A")
-        body = f"{item_name} {urgency} — use it {day_name}?"
+        body = f"{item_name} {urgency} — use it {cooking_day.strftime('%A')}?"
     else:
         body = f"{item_name} {urgency} — use it soon?"
-
     return "Time to use something up", body
 
 
@@ -95,14 +71,15 @@ def _claim_run(db, job_name: str, run_date: date) -> bool:
     return True
 
 
-def run_notifications(app):
-    """Check all users and send expiry notifications. Called by the scheduler."""
+def run_notifications(app, today: date | None = None):
+    """Send tonight's expiry reminders to every user with notifications on."""
+    today = today or date.today()
     with app.app_context():
         from app.extensions import db
         from app.models import Item, User
         from app.notifications.routes import send_push_notification
 
-        if not _claim_run(db, "notifications", date.today()):
+        if not _claim_run(db, "notifications", today):
             logger.info("notification_job_already_claimed")
             return
 
@@ -118,14 +95,10 @@ def run_notifications(app):
                 cooking_days = (
                     json.loads(user.cooking_days) if user.cooking_days else None
                 )
-                if cooking_days:
-                    window_start, window_end = _cooking_day_window(cooking_days)
-                    next_cd = _next_cooking_day(
-                        date.today() + timedelta(days=1), cooking_days
-                    )
-                else:
-                    window_start, window_end = _fallback_window()
-                    next_cd = None
+                window = reminder_window(today, cooking_days)
+                if window is None:
+                    continue
+                window_start, window_end, cooking_day = window
 
                 expiring_items = (
                     db.session.query(Item)
@@ -142,7 +115,7 @@ def run_notifications(app):
 
                 for item in expiring_items:
                     title, body = _format_notification(
-                        item.name, item.expiry_date, next_cd
+                        item.name, item.expiry_date, cooking_day, today
                     )
                     send_push_notification(user, title, body, url="/")
                     logger.info(
@@ -159,7 +132,6 @@ def start_scheduler(app):
     if _scheduler is not None:
         return
     _scheduler = BackgroundScheduler(timezone="UTC")
-    # Run daily at 19:00 UTC — evening before cooking days
     _scheduler.add_job(run_notifications, "cron", hour=19, minute=0, args=[app])
     _scheduler.start()
     logger.info("notification_scheduler_started")
