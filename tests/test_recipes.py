@@ -119,6 +119,40 @@ def test_recipe_track_view(auth_client):
     assert r.status_code in (200, 201, 204)
 
 
+def test_recipe_engagement_counts_and_clears_skip_reason(auth_client, user):
+    from app.models import RecipeEngagement
+
+    recipe_id = RECIPES[0]["id"]
+    auth_client.post(f"/recipes/{recipe_id}/view")
+    auth_client.post(f"/recipes/{recipe_id}/view")
+    auth_client.post(f"/recipes/{recipe_id}/click")
+    auth_client.post(
+        f"/recipes/{recipe_id}/feedback",
+        json={"feedback": "not_for_me", "skip_reason": "too_complex"},
+    )
+    row = RecipeEngagement.query.filter_by(user_id=user.id).one()
+    assert (row.view_count, row.click_count, row.skip_reason) == (2, 1, "too_complex")
+
+    # a reason only belongs with "not for me", so a "made it" answer never keeps one
+    auth_client.post(
+        f"/recipes/{recipe_id}/feedback",
+        json={"feedback": "yes_made", "skip_reason": "too_complex"},
+    )
+    assert (row.feedback, row.skip_reason) == ("yes_made", None)
+
+
+def test_recipes_page_receives_skipped_and_made_ids(auth_client):
+    import json
+    import re
+
+    skipped, made = RECIPES[0]["id"], RECIPES[1]["id"]
+    auth_client.post(f"/recipes/{skipped}/feedback", json={"feedback": "not_for_me"})
+    auth_client.post(f"/recipes/{made}/feedback", json={"feedback": "yes_made"})
+    page = auth_client.get("/recipes").get_data(as_text=True)
+    data = json.loads(re.search(r'id="recipes-data">(.*?)</script>', page).group(1))
+    assert (data["skipped"], data["made"]) == ([skipped], [made])
+
+
 def test_parse_cook_time_minutes():
     assert parse_cook_time("30 min") == 30
 

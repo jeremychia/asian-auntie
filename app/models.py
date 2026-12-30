@@ -250,10 +250,9 @@ class RecipeEngagement(db.Model):
         db.Integer, db.ForeignKey("users.id"), nullable=False, index=True
     )
     recipe_id = db.Column(db.String(64), nullable=False, index=True)
-    feedback = db.Column(db.String(32), nullable=True)  # "yes_made", "not_for_me"
-    skip_reason = db.Column(
-        db.String(64), nullable=True
-    )  # "too_complex", "missing_key_ingredient", "not_my_taste"
+    # values in app/domain/recipes.py
+    feedback = db.Column(db.String(32), nullable=True)
+    skip_reason = db.Column(db.String(64), nullable=True)
     view_count = db.Column(db.Integer, nullable=False, default=0)
     click_count = db.Column(db.Integer, nullable=True)  # clicks to external recipe link
     engaged_at = db.Column(
