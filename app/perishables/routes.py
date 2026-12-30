@@ -1,7 +1,5 @@
 import json
 import hashlib
-import urllib.request
-import urllib.error
 from collections import defaultdict, OrderedDict
 from datetime import datetime, timezone, date, timedelta
 from urllib.parse import urlparse
@@ -22,6 +20,7 @@ from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 
 from app.extensions import db, limiter
+from app.integrations import open_food_facts as off
 from app.models import Item, ItemPhoto
 from app.storage import delete_photo_file, save_photo_file
 from app.domain.items import ITEM_TYPE_VALUES
@@ -44,113 +43,6 @@ def _safe_next(url):
     return url if (url and not parsed.netloc and url.startswith("/")) else None
 
 
-# Open Food Facts family — tried in order; all share the same API structure
-_OFF_DOMAINS = [
-    "world.openfoodfacts.org",
-    "world.openbeautyfacts.org",
-    "world.openproductsfacts.org",
-]
-
-# Maps OFF categories_tags prefixes → item_type enum.
-# Checked in order; first match wins.
-_OFF_CATEGORY_MAP: list[tuple[frozenset[str], str]] = [
-    (
-        frozenset(
-            {
-                "en:dairy-products",
-                "en:cheeses",
-                "en:milks",
-                "en:yogurts",
-                "en:cream",
-                "en:butter",
-            }
-        ),
-        "dairy",
-    ),
-    (
-        frozenset(
-            {
-                "en:sauces",
-                "en:hot-sauces",
-                "en:fish-sauces",
-                "en:soy-sauces",
-                "en:cooking-sauces",
-                "en:pasta-sauces",
-            }
-        ),
-        "sauce",
-    ),
-    (
-        frozenset(
-            {
-                "en:oils-and-fats",
-                "en:vegetable-oils",
-                "en:cooking-oils",
-                "en:olive-oils",
-                "en:sesame-oils",
-            }
-        ),
-        "oil",
-    ),
-    (frozenset({"en:spices", "en:herbs", "en:spice-mixes", "en:seasonings"}), "spice"),
-    (
-        frozenset(
-            {
-                "en:condiments",
-                "en:vinegars",
-                "en:mustards",
-                "en:ketchup",
-                "en:mayonnaises",
-                "en:relishes",
-            }
-        ),
-        "condiment",
-    ),
-    (
-        frozenset(
-            {
-                "en:fresh-produce",
-                "en:vegetables",
-                "en:fruits",
-                "en:fresh-vegetables",
-                "en:fresh-fruits",
-            }
-        ),
-        "produce",
-    ),
-    (
-        frozenset(
-            {
-                "en:dried-products",
-                "en:cereals",
-                "en:legumes",
-                "en:pasta",
-                "en:rice",
-                "en:noodles",
-                "en:dried-foods",
-            }
-        ),
-        "dried",
-    ),
-    (
-        frozenset({"en:seafood", "en:fish", "en:shellfish", "en:fish-products"}),
-        "seafood",
-    ),
-    (frozenset({"en:tofu", "en:soy-products", "en:tempeh"}), "tofu"),
-]
-
-_OFF_IMAGE_HOSTS = (
-    "images.openfoodfacts.org",
-    "images.openfoodfacts.net",
-    "static.openfoodfacts.org",
-)
-
-
-def _is_safe_off_image_url(url: str) -> bool:
-    parsed = urlparse(url)
-    return parsed.scheme == "https" and parsed.netloc in _OFF_IMAGE_HOSTS
-
-
 def _owned_photos(photo_data: list) -> list[dict]:
     """Keep only this user's uploads and Open Food Facts images; the list comes back from the browser."""
     own_prefix = f"users/{current_user.id}/"
@@ -159,9 +51,7 @@ def _owned_photos(photo_data: list) -> list[dict]:
         path = photo.get("path") if isinstance(photo, dict) else None
         if not isinstance(path, str):
             continue
-        if (path.startswith(own_prefix) and ".." not in path) or _is_safe_off_image_url(
-            path
-        ):
+        if (path.startswith(own_prefix) and ".." not in path) or off.is_image_url(path):
             owned.append(photo)
         else:
             logger.warning("photo_path_rejected", user_id=current_user.id)
@@ -176,32 +66,6 @@ def _get_user_item(item_id: int, include_removed: bool = False):
     else:
         query = query.filter(Item.removed_at.isnot(None))
     return query.first_or_404()
-
-
-def _map_off_categories(categories: list[str]) -> str:
-    cat_set = set(categories)
-    for keywords, item_type in _OFF_CATEGORY_MAP:
-        if cat_set & keywords:
-            return item_type
-    return "other"
-
-
-def _lookup_off(barcode: str) -> dict | None:
-    """Query Open Food Facts family for a barcode. Returns the product dict or None."""
-    for domain in _OFF_DOMAINS:
-        url = f"https://{domain}/api/v2/product/{barcode}.json"
-        req = urllib.request.Request(
-            url,
-            headers={"User-Agent": "AsianAuntie/1.0 (jeremyjchia@gmail.com)"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                body = json.loads(resp.read())
-                if body.get("status") == 1 and body.get("product"):
-                    return body["product"]
-        except Exception:
-            continue
-    return None
 
 
 # Default shelf life by item type (days), used when recognition has no printed date
@@ -284,7 +148,7 @@ def barcode_lookup():
     if not barcode.isdigit() or not (8 <= len(barcode) <= 14):
         return jsonify({"error": "Invalid barcode"}), 400
 
-    product = _lookup_off(barcode)
+    product = off.lookup_product(barcode)
     if not product:
         return jsonify({"found": False})
 
@@ -293,7 +157,7 @@ def barcode_lookup():
         return jsonify({"found": False})
 
     categories = product.get("categories_tags") or []
-    item_type = _map_off_categories(categories)
+    item_type = off.item_type_for(categories)
     shelf_life_days = _SHELF_LIFE_DEFAULTS.get(item_type, 90)
 
     image_path = None
@@ -302,14 +166,9 @@ def barcode_lookup():
         or product.get("image_url")
         or product.get("image_front_small_url")
     )
-    if image_url and _is_safe_off_image_url(image_url):
+    if image_url and off.is_image_url(image_url):
         try:
-            req = urllib.request.Request(
-                image_url,
-                headers={"User-Agent": "AsianAuntie/1.0 (jeremyjchia@gmail.com)"},
-            )
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                image_bytes = resp.read()
+            image_bytes, _ = off.fetch_image(image_url)
             image_path = _save_photo_bytes(image_bytes, f"{barcode}.jpg")
         except Exception:
             image_path = image_url
