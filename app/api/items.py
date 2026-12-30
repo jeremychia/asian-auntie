@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from marshmallow import Schema, fields, validate, validates, ValidationError
 
+from app.domain.items import ITEM_TYPE_VALUES
 from app.domain.expiry import latest_allowed_expiry
 from app.extensions import db, limiter
 from app.models import Item, User
@@ -12,21 +13,6 @@ from app.logging_config import get_logger
 api_items_bp = Blueprint("api_items", __name__)
 logger = get_logger(__name__)
 
-VALID_ITEM_TYPES = {
-    "sauce",
-    "oil",
-    "spice",
-    "condiment",
-    "produce",
-    "dried",
-    "tofu",
-    "seafood",
-    "dairy",
-    "other",
-    "unknown",
-}
-
-
 class ItemCreateSchema(Schema):
     name = fields.Str(required=True, validate=validate.Length(min=1, max=256))
     expiry_date = fields.Date(required=True)
@@ -34,9 +20,9 @@ class ItemCreateSchema(Schema):
 
     @validates("item_type")
     def validate_item_type(self, value):
-        if value not in VALID_ITEM_TYPES:
+        if value not in ITEM_TYPE_VALUES:
             raise ValidationError(
-                f"item_type must be one of: {', '.join(sorted(VALID_ITEM_TYPES))}"
+                f"item_type must be one of: {', '.join(sorted(ITEM_TYPE_VALUES))}"
             )
 
     @validates("expiry_date")
@@ -58,9 +44,9 @@ class ItemUpdateSchema(Schema):
 
     @validates("item_type")
     def validate_item_type(self, value):
-        if value not in VALID_ITEM_TYPES:
+        if value not in ITEM_TYPE_VALUES:
             raise ValidationError(
-                f"item_type must be one of: {', '.join(sorted(VALID_ITEM_TYPES))}"
+                f"item_type must be one of: {', '.join(sorted(ITEM_TYPE_VALUES))}"
             )
 
 
