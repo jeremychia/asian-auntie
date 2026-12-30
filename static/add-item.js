@@ -360,9 +360,10 @@ function fuzzyScore(item, q) {
   return j === q.length ? 10 + (q.length / s.length) * 10 : 0;
 }
 
-(function () {
-  const input = document.getElementById('name');
-  const list = document.getElementById('name-dropdown');
+// a pantry-ingredient suggestion list under a text box; picking fires pickEvent on the box
+function attachSuggestions(inputId, listId, pickEvent) {
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
   if (!input || !list) return;
 
   let activeIdx = 0;
@@ -385,7 +386,7 @@ function fuzzyScore(item, q) {
 
   function selectItem(value) {
     input.value = value;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event(pickEvent, { bubbles: true }));
     list.hidden = true;
   }
 
@@ -420,69 +421,10 @@ function fuzzyScore(item, q) {
   document.addEventListener('click', e => {
     if (!input.contains(e.target) && !list.contains(e.target)) list.hidden = true;
   });
-})();
+}
 
-(function () {
-  const input = document.getElementById('standard_name');
-  const list = document.getElementById('standard-name-dropdown');
-  if (!input || !list) return;
-
-  let activeIdx = 0;
-
-  function renderSuggestions(query) {
-    const q = query.toLowerCase();
-    if (q.length < 2) { list.hidden = true; return; }
-    const scored = PANTRY_ITEMS
-      .map(item => ({ item, score: fuzzyScore(item, q) }))
-      .filter(x => x.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
-    if (!scored.length) { list.hidden = true; return; }
-    activeIdx = 0;
-    list.innerHTML = scored.map((x, i) =>
-      `<li role="option" data-val="${x.item}" class="${i === 0 ? 'is-active' : ''}">${x.item}</li>`
-    ).join('');
-    list.hidden = false;
-  }
-
-  function selectItem(value) {
-    input.value = value;
-    list.hidden = true;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
-  input.addEventListener('input', () => renderSuggestions(input.value));
-
-  input.addEventListener('keydown', e => {
-    if (list.hidden) return;
-    const items = list.querySelectorAll('li');
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      items[activeIdx]?.classList.remove('is-active');
-      activeIdx = Math.min(activeIdx + 1, items.length - 1);
-      items[activeIdx]?.classList.add('is-active');
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      items[activeIdx]?.classList.remove('is-active');
-      activeIdx = Math.max(activeIdx - 1, 0);
-      items[activeIdx]?.classList.add('is-active');
-    } else if (e.key === 'Enter' || e.key === 'Tab') {
-      const active = list.querySelector('.is-active');
-      if (active) { e.preventDefault(); selectItem(active.dataset.val); }
-    } else if (e.key === 'Escape') {
-      list.hidden = true;
-    }
-  });
-
-  list.addEventListener('mousedown', e => {
-    const li = e.target.closest('li');
-    if (li) { e.preventDefault(); selectItem(li.dataset.val); }
-  });
-
-  document.addEventListener('click', e => {
-    if (!input.contains(e.target) && !list.contains(e.target)) list.hidden = true;
-  });
-})();
+attachSuggestions('name', 'name-dropdown', 'input');
+attachSuggestions('standard_name', 'standard-name-dropdown', 'change');
 
 const ingredientTypeMap = PAGE_DATA.ingredient_type_map;
 
