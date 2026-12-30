@@ -79,37 +79,20 @@
             </select>
             <span style="font-size:var(--t-xs);align-self:center;width:100%;margin-top:var(--s-2)">Cuisine</span>
             <div class="rf-cuisine-chips" id="cuisine-chips">
-              {% set all_cuisines_list = ["Burmese","Chinese","Filipino","Indian","Indo-Chinese","Indonesian","Japanese","Korean","Malaysian","Singaporean","Taiwanese","Thai","Vietnamese","Western"] %}
-              {% for c in all_cuisines_list %}
-              <label class="rf-cuisine-chip{% if c in cuisine_prefs %} rf-cuisine-chip--on{% endif %}"
-                     data-cuisine="{{ c }}">
-                <input type="checkbox" value="{{ c }}" {% if c in cuisine_prefs %}checked{% endif %}>
-                {{ c }}
+              {% for cuisine in all_cuisines %}
+              <label class="rf-cuisine-chip{% if cuisine in cuisine_prefs %} rf-cuisine-chip--on{% endif %}"
+                     data-cuisine="{{ cuisine }}">
+                <input type="checkbox" value="{{ cuisine }}" {% if cuisine in cuisine_prefs %}checked{% endif %}>
+                {{ cuisine }}
               </label>
               {% endfor %}
             </div>
             <span style="font-size:var(--t-xs);align-self:center">Website</span>
             <select id="website-filter" class="rf-filter-select">
               <option value="">All</option>
-              <option value="Caroline's Cooking">Caroline's Cooking</option>
-              <option value="Cook Me Indonesian">Cook Me Indonesian</option>
-              <option value="Daily Cooking Quest">Daily Cooking Quest</option>
-              <option value="Delightful Plate">Delightful Plate</option>
-              <option value="Hot Thai Kitchen">Hot Thai Kitchen</option>
-              <option value="Huang Kitchen">Huang Kitchen</option>
-              <option value="Hungry Huy">Hungry Huy</option>
-              <option value="Lin's Food">Lin's Food</option>
-              <option value="Made with Lau">Made with Lau</option>
-              <option value="Nyonya Cooking">Nyonya Cooking</option>
-              <option value="Panlasang Pinoy">Panlasang Pinoy</option>
-              <option value="Rasa Malaysia">Rasa Malaysia</option>
-              <option value="RecipeTin Eats">RecipeTin Eats</option>
-              <option value="Shivangi Kooks">Shivangi Kooks</option>
-              <option value="The Burmalicious">The Burmalicious</option>
-              <option value="The Woks of Life">The Woks of Life</option>
-              <option value="Vicky Pham">Vicky Pham</option>
-              <option value="Spice N Pans">Spice N Pans</option>
-              <option value="What To Cook Today">What To Cook Today</option>
+              {% for source in all_sources %}
+              <option value="{{ source }}">{{ source }}</option>
+              {% endfor %}
             </select>
           </div>
         </div>

@@ -7,7 +7,7 @@ from flask_login import current_user, login_required, logout_user
 from app.domain.locations import DEFAULT_LOCATIONS, user_locations
 from app.extensions import db
 from app.models import Item, ItemPhoto, RecipeEngagement, RefreshToken, User
-from app.recipes.cuisines import ALL_CUISINES, CUISINE_COUNTS
+from app.recipes.catalogue import ALL_CUISINES, CUISINE_COUNTS
 from app.settings import settings_bp
 from app.storage import delete_photo_file
 

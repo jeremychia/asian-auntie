@@ -434,3 +434,16 @@ def test_recipes_search_rejects_a_page_that_is_not_a_number(auth_client):
         "/recipes/search", json={"ingredients": ["Garlic"], "page": "two"}
     )
     assert r.status_code == 422
+
+
+def test_recipes_page_offers_exactly_the_cuisines_and_websites_in_the_data(auth_client):
+    import re
+
+    from app.recipes.catalogue import ALL_CUISINES, ALL_SOURCES
+
+    page = auth_client.get("/recipes").get_data(as_text=True)
+    assert re.findall(r'data-cuisine="([^"]+)"', page) == ALL_CUISINES
+    website_select = page[page.index('id="website-filter"') :]
+    website_select = website_select[: website_select.index("</select>")]
+    offered = re.findall(r'<option value="([^"]+)">', website_select)
+    assert [option.replace("&#39;", "'") for option in offered] == ALL_SOURCES
