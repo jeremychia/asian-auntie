@@ -346,33 +346,6 @@ def feedback(recipe_id: str):
     return jsonify({"ok": True})
 
 
-@recipes_bp.route("/recipes/settings/expired-items", methods=["POST"])
-@login_required
-def update_expired_items_setting():
-    data = request.get_json(silent=True) or {}
-    days = data.get("days")
-
-    if days is None or not isinstance(days, int):
-        return jsonify({"error": "Invalid days value"}), 422
-    if days < 0 or days > 90:
-        return jsonify({"error": "Days must be between 0 and 90"}), 422
-
-    current_user.expired_items_days = days
-    try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        return jsonify({"error": "Failed to update setting"}), 409
-
-    logger.info(
-        "update_expired_items_setting",
-        user_id=current_user.id,
-        days=days,
-    )
-
-    return jsonify({"ok": True, "days": days})
-
-
 @recipes_bp.route("/recipes/pantry-items", methods=["GET"])
 @login_required
 def get_pantry_items():

@@ -160,7 +160,7 @@ def test_recipes_page_requires_login(auth_client):
 
 def test_update_expired_items_setting(auth_client):
     r = auth_client.post(
-        "/recipes/settings/expired-items",
+        "/settings/expired-items",
         json={"days": 3},
         content_type="application/json",
     )
@@ -171,11 +171,11 @@ def test_update_expired_items_setting(auth_client):
 
 def test_update_expired_items_setting_invalid(auth_client):
     r = auth_client.post(
-        "/recipes/settings/expired-items",
+        "/settings/expired-items",
         json={"days": -1},
         content_type="application/json",
     )
-    assert r.status_code == 422
+    assert r.status_code == 400
 
 
 def test_get_pantry_items_endpoint(auth_client):
