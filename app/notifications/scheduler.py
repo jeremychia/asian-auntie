@@ -16,6 +16,7 @@ import logging
 from datetime import date, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
+from sqlalchemy.exc import IntegrityError
 
 logger = logging.getLogger(__name__)
 
@@ -81,12 +82,29 @@ def _format_notification(
     return "Time to use something up", body
 
 
+def _claim_run(db, job_name: str, run_date: date) -> bool:
+    """Return True for the first worker to claim this job today, False for every other."""
+    from app.models import JobRun
+
+    db.session.add(JobRun(job_name=job_name, run_date=run_date))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return False
+    return True
+
+
 def run_notifications(app):
     """Check all users and send expiry notifications. Called by the scheduler."""
     with app.app_context():
         from app.extensions import db
         from app.models import Item, User
         from app.notifications.routes import send_push_notification
+
+        if not _claim_run(db, "notifications", date.today()):
+            logger.info("notification_job_already_claimed")
+            return
 
         users = (
             db.session.query(User)
