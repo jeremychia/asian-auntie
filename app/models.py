@@ -262,3 +262,21 @@ class RefreshToken(db.Model):
 
     def __repr__(self):
         return f"<RefreshToken jti={self.token_jti} revoked={self.revoked}>"
+
+
+class JobRun(db.Model):
+    """One row per scheduled job per day; every web worker runs the scheduler, and only the one that inserts first does the work."""
+
+    __tablename__ = "job_runs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    job_name = db.Column(db.String(64), nullable=False)
+    run_date = db.Column(db.Date, nullable=False)
+    created_at = db.Column(
+        db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
+
+    __table_args__ = (db.UniqueConstraint("job_name", "run_date", name="uq_job_run"),)
+
+    def __repr__(self):
+        return f"<JobRun {self.job_name} {self.run_date}>"
