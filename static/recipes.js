@@ -220,9 +220,7 @@ const RECIPES = JSON.parse(document.getElementById('recipes-data').textContent);
 
   // ── Autocomplete ─────────────────────────────────────────────
   manualInput.addEventListener('input', () => {
-    const q = manualInput.value.trim().toLowerCase();
-    if (!q) { closeAC(); return; }
-    const matches = INGREDIENTS.filter(i => i.toLowerCase().includes(q)).slice(0, 8);
+    const matches = matchIngredients(manualInput.value, INGREDIENTS);
     if (!matches.length) { closeAC(); return; }
     acList.innerHTML = '';
     matches.forEach(m => {

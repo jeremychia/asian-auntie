@@ -350,16 +350,6 @@ function toggleMore() {
 
 const PANTRY_ITEMS = PAGE_DATA.pantry_items;
 
-function fuzzyScore(item, q) {
-  const s = item.toLowerCase();
-  if (s.includes(q)) return 100 + (q.length / s.length) * 10;
-  let j = 0;
-  for (let i = 0; i < s.length && j < q.length; i++) {
-    if (s[i] === q[j]) j++;
-  }
-  return j === q.length ? 10 + (q.length / s.length) * 10 : 0;
-}
-
 // a pantry-ingredient suggestion list under a text box; picking fires pickEvent on the box
 function attachSuggestions(inputId, listId, pickEvent) {
   const input = document.getElementById(inputId);
@@ -369,17 +359,11 @@ function attachSuggestions(inputId, listId, pickEvent) {
   let activeIdx = 0;
 
   function renderSuggestions(query) {
-    const q = query.toLowerCase();
-    if (q.length < 2) { list.hidden = true; return; }
-    const scored = PANTRY_ITEMS
-      .map(item => ({ item, score: fuzzyScore(item, q) }))
-      .filter(x => x.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
-    if (!scored.length) { list.hidden = true; return; }
+    const matches = matchIngredients(query, PANTRY_ITEMS);
+    if (!matches.length) { list.hidden = true; return; }
     activeIdx = 0;
-    list.innerHTML = scored.map((x, i) =>
-      `<li role="option" data-val="${x.item}" class="${i === 0 ? 'is-active' : ''}">${x.item}</li>`
+    list.innerHTML = matches.map((item, i) =>
+      `<li role="option" data-val="${item}" class="${i === 0 ? 'is-active' : ''}">${item}</li>`
     ).join('');
     list.hidden = false;
   }
