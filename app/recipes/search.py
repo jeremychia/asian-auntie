@@ -351,8 +351,10 @@ def find_recipes(
     """
     if not ingredients and not title:
         return []
-    # a title search reads the whole catalogue; an ingredient search reads the index
-    candidates = range(len(RECIPES)) if title else candidate_recipe_indices(ingredients)
+    # a title search reads every recipe, an ingredient search the index; file order breaks ties
+    candidates = (
+        range(len(RECIPES)) if title else sorted(candidate_recipe_indices(ingredients))
+    )
     results = []
     for idx, recipe in _recipes_passing_filters(
         candidates, title, cuisines, website, cook_time_min, cook_time_max

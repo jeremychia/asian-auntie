@@ -1,9 +1,8 @@
 from flask import Blueprint, render_template, redirect, url_for, request, jsonify
 from flask_login import current_user
 
-from app.recipes.data import RECIPES
 from pantry_core.items import PANTRY_ITEMS
-from app.recipes.search import score_recipe
+from app.recipes.search import find_recipes, sort_recipes
 
 main_bp = Blueprint("main", __name__)
 
@@ -22,11 +21,5 @@ def search():
     if not ingredients:
         return jsonify({"results": []})
 
-    results = []
-    for idx, recipe in enumerate(RECIPES):
-        scored = score_recipe(recipe, idx, ingredients)
-        if scored:
-            results.append(scored)
-
-    results.sort(key=lambda r: (-r["match_pct"], r["total_count"]))
+    results = sort_recipes(find_recipes(ingredients), "match")
     return jsonify({"results": results[:12]})
