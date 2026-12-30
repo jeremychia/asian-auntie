@@ -6,6 +6,10 @@ from urllib.parse import urlparse
 
 from flask import current_app
 
+from app.logging_config import get_logger
+
+logger = get_logger(__name__)
+
 # tried in order; all three share one api
 PRODUCT_DOMAINS = [
     "world.openfoodfacts.org",
@@ -132,7 +136,11 @@ def lookup_product(barcode: str) -> dict | None:
         try:
             with urllib.request.urlopen(_request(url), timeout=5) as response:
                 body = json.loads(response.read())
-        except Exception:
+        except Exception as error:
+            # a barcode that is simply unknown answers normally; this is the service failing
+            logger.warning(
+                "off_lookup_failed", domain=domain, error=type(error).__name__
+            )
             continue
         if body.get("status") == 1 and body.get("product"):
             return body["product"]
