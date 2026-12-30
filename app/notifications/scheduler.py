@@ -6,13 +6,14 @@ Each user gets at most 2 reminders a run, soonest expiry first.
 """
 
 import json
-import logging
 from datetime import date, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from sqlalchemy.exc import IntegrityError
 
-logger = logging.getLogger(__name__)
+from app.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 _scheduler: BackgroundScheduler | None = None
 
@@ -117,14 +118,13 @@ def run_notifications(app, today: date | None = None):
                     title, body = _format_notification(
                         item.name, item.expiry_date, cooking_day, today
                     )
-                    send_push_notification(user, title, body, url="/")
-                    logger.info(
-                        "notification_sent",
-                        extra={"user_id": user.id, "item": item.name},
-                    )
+                    if send_push_notification(user, title, body, url="/"):
+                        logger.info(
+                            "notification_sent", user_id=user.id, item_id=item.id
+                        )
 
             except Exception:
-                logger.exception("notification_job_error", extra={"user_id": user.id})
+                logger.exception("notification_job_error", user_id=user.id)
 
 
 def start_scheduler(app):
