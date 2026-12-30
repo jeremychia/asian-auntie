@@ -455,3 +455,11 @@ def test_search_without_a_cook_time_finds_recipes_over_two_hours(auth_client):
         json={"ingredients": ["Beef", "Fish sauce", "Cinnamon"], "show_all": True},
     )
     assert "pho-bo" in {recipe["id"] for recipe in response.get_json()["results"]}
+
+
+def test_landing_search_lists_the_recipes_page_top_matches(auth_client):
+    landing = auth_client.get("/search?ingredients=Basil leaves").get_json()["results"]
+    recipes_page = auth_client.post(
+        "/recipes/search", json={"ingredients": ["Basil leaves"], "show_all": True}
+    ).get_json()["results"]
+    assert [r["id"] for r in landing] == [r["id"] for r in recipes_page[:12]]
