@@ -59,6 +59,13 @@ def create_app():
             return redirect(url_for("auth.login", next=next_url))
         return redirect(url_for("auth.login"))
 
+    # a token whose account was deleted gets a 401, not a missing user
+    @jwt.user_lookup_loader
+    def load_api_user(jwt_header, jwt_payload):
+        from app.models import User
+
+        return db.session.get(User, int(jwt_payload["sub"]))
+
     # JWT token revocation check
     @jwt.token_in_blocklist_loader
     def check_if_token_revoked(jwt_header, jwt_payload):

@@ -1,12 +1,12 @@
 from datetime import date
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity
+from flask_jwt_extended import get_current_user, get_jwt_identity, jwt_required
 from marshmallow import Schema, fields, validate, validates, ValidationError
 
 from app.domain.items import ITEM_TYPE_VALUES, REMOVAL_REASONS
 from app.domain.expiry import latest_allowed_expiry
 from app.extensions import db, limiter
-from app.models import ITEM_TEXT_LIMITS, Item, User
+from app.models import ITEM_TEXT_LIMITS, Item
 from app.recognition.service import recognize_item
 from app.logging_config import get_logger
 
@@ -75,14 +75,10 @@ def _item_to_dict(item: Item) -> dict:
     }
 
 
-def _get_current_user() -> User:
-    return db.session.get(User, int(get_jwt_identity()))
-
-
 @api_items_bp.route("/items", methods=["GET"])
 @jwt_required()
 def list_items():
-    user = _get_current_user()
+    user = get_current_user()
     items = (
         Item.query.filter_by(user_id=user.id)
         .filter(Item.removed_at.is_(None))
@@ -95,7 +91,7 @@ def list_items():
 @api_items_bp.route("/items", methods=["POST"])
 @jwt_required()
 def create_item():
-    user = _get_current_user()
+    user = get_current_user()
 
     try:
         data = item_create_schema.load(request.get_json(silent=True) or {})
@@ -120,12 +116,8 @@ def create_item():
 @api_items_bp.route("/items/<int:item_id>", methods=["GET"])
 @jwt_required()
 def get_item(item_id):
-    user = _get_current_user()
-    item = (
-        Item.query.filter_by(id=item_id, user_id=user.id)
-        .filter(Item.removed_at.is_(None))
-        .first()
-    )
+    user = get_current_user()
+    item = Item.owned(item_id, user.id)
     if not item:
         return jsonify({"error": "Not found."}), 404
     return jsonify(_item_to_dict(item)), 200
@@ -134,12 +126,8 @@ def get_item(item_id):
 @api_items_bp.route("/items/<int:item_id>", methods=["PATCH"])
 @jwt_required()
 def update_item(item_id):
-    user = _get_current_user()
-    item = (
-        Item.query.filter_by(id=item_id, user_id=user.id)
-        .filter(Item.removed_at.is_(None))
-        .first()
-    )
+    user = get_current_user()
+    item = Item.owned(item_id, user.id)
     if not item:
         return jsonify({"error": "Not found."}), 404
 
@@ -163,12 +151,8 @@ def update_item(item_id):
 @api_items_bp.route("/items/<int:item_id>", methods=["DELETE"])
 @jwt_required()
 def delete_item(item_id):
-    user = _get_current_user()
-    item = (
-        Item.query.filter_by(id=item_id, user_id=user.id)
-        .filter(Item.removed_at.is_(None))
-        .first()
-    )
+    user = get_current_user()
+    item = Item.owned(item_id, user.id)
     if not item:
         return jsonify({"error": "Not found."}), 404
 
