@@ -68,7 +68,7 @@
     btn.classList.add('dqa-freq__opt--active');
     btn.setAttribute('aria-checked', 'true');
     const fd = new FormData();
-    fd.append('csrf_token', window.Auntie.csrfHeaders()['X-CSRFToken']);
+    fd.append('csrf_token', window.Auntie.csrfToken());
     fd.append('usage_frequency', freq);
     fetch('/items/' + itemId + '/frequency', { method: 'POST', body: fd });
   }

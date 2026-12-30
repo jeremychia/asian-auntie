@@ -13,10 +13,7 @@ const RECIPE = JSON.parse(document.getElementById('recipe-data').textContent);
 function trackClick(id, url) {
   fetch(`/recipes/${encodeURIComponent(id)}/click`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRFToken': getCsrf(),
-    },
+    headers: window.Auntie.csrfHeaders(),
     keepalive: true,
   }).then(() => {
     window.open(url, '_blank');
@@ -26,12 +23,6 @@ function trackClick(id, url) {
   return false;
 }
 
-function getCsrf() {
-  const el = document.querySelector('input[name="csrf_token"]');
-  if (el) return el.value;
-  const m = document.cookie.match(/csrf_token=([^;]+)/);
-  return m ? decodeURIComponent(m[1]) : '';
-}
 
 (function () {
   const SKIPPED = new Set(RECIPE.skipped);
@@ -43,20 +34,11 @@ function getCsrf() {
   const sessionFeedback = new Set();
   const feedbackSection = document.getElementById('feedback-section');
 
-  function getCsrf() {
-    const el = document.querySelector('input[name="csrf_token"]');
-    if (el) return el.value;
-    const m = document.cookie.match(/csrf_token=([^;]+)/);
-    return m ? decodeURIComponent(m[1]) : '';
-  }
 
   // Track view
   fetch(`/recipes/${encodeURIComponent(recipeId)}/view`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRFToken': getCsrf(),
-    },
+    headers: window.Auntie.csrfHeaders(),
   }).catch(() => {});
 
   // Track external link clicks
@@ -142,10 +124,7 @@ function getCsrf() {
     try {
       await fetch(`/recipes/${encodeURIComponent(id)}/feedback`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRFToken': getCsrf(),
-        },
+        headers: window.Auntie.csrfHeaders(),
         body: JSON.stringify({ feedback, skip_reason: skipReason }),
       });
     } catch (_) {}
