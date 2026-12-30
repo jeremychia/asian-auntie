@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
 from app.recipes.data import RECIPES
-from app.ingredient_normalization import normalize_ingredient
+from pantry_core.matching import normalize_ingredient
 from pipeline.store import emit_data_py
 
 
