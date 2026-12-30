@@ -41,7 +41,11 @@ window.Auntie = (() => {
         const registration = await navigator.serviceWorker.ready;
         // onboarding and settings ask for permission; here we only renew an existing grant
         if (Notification.permission !== "granted") return;
-        if (await registration.pushManager.getSubscription()) return;
+        // off: the user turned reminders off. saved: the server holds a subscription.
+        // missing: reminders are on, but the push service dropped the saved subscription.
+        const pushState = meta("push-state")?.content;
+        if (pushState === "off") return;
+        if (pushState === "saved" && (await registration.pushManager.getSubscription())) return;
         await subscribeToPush(registration);
       })
       .catch(() => {});

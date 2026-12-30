@@ -7,7 +7,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Asian Auntie" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    {% if current_user.is_authenticated %}<meta name="vapid-public-key" content="{{ vapid_public_key }}" />{% endif %}
+    {% if current_user.is_authenticated %}<meta name="vapid-public-key" content="{{ vapid_public_key }}" />
+    <meta name="push-state" content="{% if not current_user.notifications_enabled %}off{% elif current_user.push_subscription %}saved{% else %}missing{% endif %}" />{% endif %}
     <link
       rel="manifest"
       href="{{ url_for('static', filename='manifest.json') }}"

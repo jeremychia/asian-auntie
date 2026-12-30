@@ -9,7 +9,13 @@ from flask_login import current_user, login_required
 from pywebpush import WebPushException, webpush
 
 from app.extensions import db
+from app.logging_config import get_logger
 from app.notifications import notifications_bp
+
+logger = get_logger(__name__)
+
+# the push service answers these when the browser's subscription no longer exists
+_SUBSCRIPTION_GONE = {404, 410}
 
 
 @notifications_bp.route("/notifications/subscribe", methods=["POST"])
@@ -49,5 +55,11 @@ def send_push_notification(user, title, body, url="/"):
             },
         )
         return True
-    except WebPushException:
+    except WebPushException as error:
+        status = getattr(error.response, "status_code", None)
+        logger.warning("push_failed", user_id=user.id, status=status)
+        if status in _SUBSCRIPTION_GONE:
+            # the next page visit saves a fresh subscription; see push-state in base.html
+            user.push_subscription = None
+            db.session.commit()
         return False

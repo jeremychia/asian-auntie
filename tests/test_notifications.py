@@ -96,3 +96,56 @@ def test_notifications_skip_a_cooking_day_user_until_the_night_before(
     assert sent == ["Tofu expires in 2 days — use it Saturday?"]
     JobRun.query.delete()
     db.session.commit()
+
+
+def _push_failing_with(monkeypatch, status):
+    from types import SimpleNamespace
+
+    from pywebpush import WebPushException
+
+    def refuse(**kwargs):
+        raise WebPushException("refused", response=SimpleNamespace(status_code=status))
+
+    monkeypatch.setattr(notification_routes, "webpush", refuse)
+
+
+def test_push_drops_a_subscription_the_push_service_no_longer_has(
+    app, db, user, monkeypatch
+):
+    _push_failing_with(monkeypatch, 410)
+    user.notifications_enabled = True
+    user.push_subscription = "{}"
+    db.session.commit()
+
+    assert notification_routes.send_push_notification(user, "t", "b") is False
+    assert (user.push_subscription, user.notifications_enabled) == (None, True)
+
+
+def test_push_keeps_the_subscription_after_a_passing_failure(
+    app, db, user, monkeypatch
+):
+    _push_failing_with(monkeypatch, 500)
+    user.notifications_enabled = True
+    user.push_subscription = "{}"
+    db.session.commit()
+
+    assert notification_routes.send_push_notification(user, "t", "b") is False
+    assert user.push_subscription == "{}"
+
+
+def test_pages_tell_the_browser_whether_to_save_a_subscription(auth_client, db, user):
+    import re
+
+    def push_state():
+        page = auth_client.get("/settings").get_data(as_text=True)
+        return re.search(r'name="push-state" content="(\w+)"', page).group(1)
+
+    user.notifications_enabled, user.push_subscription = False, "{}"
+    db.session.commit()
+    assert push_state() == "off"
+    user.notifications_enabled = True
+    db.session.commit()
+    assert push_state() == "saved"
+    user.push_subscription = None
+    db.session.commit()
+    assert push_state() == "missing"
