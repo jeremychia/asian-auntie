@@ -150,20 +150,18 @@ def create_app():
     _static_path = os.path.join(root, "static")
 
     @app.context_processor
-    def inject_css_version():
-        def _mtime(name):
-            try:
-                return int(os.path.getmtime(os.path.join(_static_path, name)))
-            except OSError:
-                return 0
+    def inject_asset_url():
+        from flask import url_for
 
-        return {
-            "css_version": _mtime("style.css"),
-            "dashboard_css_version": _mtime("dashboard.css"),
-            "dashboard_js_version": _mtime("dashboard.js"),
-            "add_item_css_version": _mtime("add-item.css"),
-            "edit_photos_css_version": _mtime("edit-photos.css"),
-        }
+        def asset(filename: str) -> str:
+            """A static file's url with its change time, so browsers fetch it again after a deploy."""
+            try:
+                version = int(os.path.getmtime(os.path.join(_static_path, filename)))
+            except OSError:
+                version = 0
+            return url_for("static", filename=filename, v=version)
+
+        return {"asset": asset}
 
     # Start notification scheduler (skip in testing / flask db commands)
     if not app.config.get("TESTING") and os.environ.get("FLASK_RUN_MAIN") != "false":

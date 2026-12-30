@@ -2,7 +2,7 @@
 {% block title %}Add item — Asian Auntie{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='add-item.css', v=add_item_css_version) }}">
+<link rel="stylesheet" href="{{ asset('add-item.css') }}">
 <script src="{{ url_for('static', filename='camera.js') }}"></script>
 {% endblock %}
 

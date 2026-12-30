@@ -27,7 +27,7 @@
     />
     <link
       rel="stylesheet"
-      href="{{ url_for('static', filename='style.css', v=css_version) }}"
+      href="{{ asset('style.css') }}"
     />
     {% block extra_head %}{% endblock %}
     <title>{% block title %}Asian Auntie{% endblock %}</title>

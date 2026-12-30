@@ -32,3 +32,8 @@ def test_pantry_items_not_in_forms():
 def test_service_worker_may_control_every_page(client):
     response = client.get("/static/sw.js")
     assert response.headers.get("Service-Worker-Allowed") == "/"
+
+
+def test_pages_link_static_files_with_a_version(client):
+    page = client.get("/login").get_data(as_text=True)
+    assert "/static/style.css?v=" in page
