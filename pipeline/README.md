@@ -14,7 +14,7 @@ scrape → staging review → append to data.py
 1. **Scrape** — fetches recipe pages, writes results to `pipeline/staging/<site>.py`
 
    ```bash
-   uv run python pipeline/run.py --site rasa_malaysia
+   uv run --project pipeline python pipeline/run.py --site rasa_malaysia
    ```
 
 2. **Review** — open `pipeline/staging/rasa_malaysia.py`, clean and correct entries
@@ -186,28 +186,28 @@ pipeline/
 
 ```bash
 # List configured sites
-uv run python pipeline/run.py --list-sites
+uv run --project pipeline python pipeline/run.py --list-sites
 
 # Discover URLs only (no recipe pages fetched)
-uv run python pipeline/run.py --site rasa_malaysia --discover-only
+uv run --project pipeline python pipeline/run.py --site rasa_malaysia --discover-only
 
 # Scrape up to 10 new recipes (skips cached URLs)
-uv run python pipeline/run.py --site rasa_malaysia --limit 10
+uv run --project pipeline python pipeline/run.py --site rasa_malaysia --limit 10
 
 # Full incremental run (cached URLs skipped, staging written on completion)
-uv run python pipeline/run.py --site rasa_malaysia
+uv run --project pipeline python pipeline/run.py --site rasa_malaysia
 
 # Force full re-scrape (clears cache first)
-uv run python pipeline/run.py --site rasa_malaysia --no-cache
+uv run --project pipeline python pipeline/run.py --site rasa_malaysia --no-cache
 
 # Scrape with more concurrent workers (YouTube sites only; default is 3)
-uv run python pipeline/run.py --site spice_n_pans --workers 8
+uv run --project pipeline python pipeline/run.py --site spice_n_pans --workers 8
 
 # Scrape without writing staging file
-uv run python pipeline/run.py --site rasa_malaysia --no-staging
+uv run --project pipeline python pipeline/run.py --site rasa_malaysia --no-staging
 
 # Regenerate data.py from all cached recipes (bypasses staging)
-uv run python pipeline/run.py --from-cache --output app/recipes/data.py
+uv run --project pipeline python pipeline/run.py --from-cache --output app/recipes/data.py
 
 # Verify generated data.py is valid Python
 python -c "from app.recipes.data import RECIPES; print(len(RECIPES), 'recipes')"
@@ -224,7 +224,7 @@ so it can run in a minimal Python environment.
 - uses: astral-sh/setup-uv@v4
   with:
     python-version: "3.12"
-- run: uv run python pipeline/run.py --site rasa_malaysia --limit 50
+- run: uv run --project pipeline python pipeline/run.py --site rasa_malaysia --limit 50
 - uses: actions/upload-artifact@v4
   with:
     name: staging
@@ -312,13 +312,13 @@ For sitemap discovery: check `https://<domain>/sitemap.xml`.
 ### Step 4 — test discovery
 
 ```bash
-uv run python pipeline/run.py --site my_site --discover-only
+uv run --project pipeline python pipeline/run.py --site my_site --discover-only
 ```
 
 ### Step 5 — test extraction on a small batch
 
 ```bash
-uv run python pipeline/run.py --site my_site --limit 5
+uv run --project pipeline python pipeline/run.py --site my_site --limit 5
 ```
 
 Open `pipeline/staging/<date>_my_site.py` and check:
@@ -331,7 +331,7 @@ Open `pipeline/staging/<date>_my_site.py` and check:
 
 ```bash
 # Full scrape (cached URLs are skipped on subsequent runs)
-uv run python pipeline/run.py --site my_site
+uv run --project pipeline python pipeline/run.py --site my_site
 
 # Review pipeline/staging/<date>_my_site.py — delete bad entries
 

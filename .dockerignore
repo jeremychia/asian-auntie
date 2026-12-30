@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.claude
+__pycache__
+*.pyc
+.env
+instance/
+uploads/
+*.db
+docs/
+tests/
+pipeline/
+scripts/
