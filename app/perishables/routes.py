@@ -25,10 +25,10 @@ from werkzeug.utils import secure_filename
 
 from app.extensions import db, limiter
 from app.models import Item, ItemPhoto
+from app.domain.items import ITEM_TYPE_VALUES
 from app.perishables.forms import (
     AddItemForm,
     INGREDIENT_TYPE_MAP,
-    ITEM_TYPES,
 )
 from app.pantry_data import PANTRY_ITEMS
 from app.notifications.routes import get_user_locations
@@ -139,8 +139,6 @@ _OFF_CATEGORY_MAP: list[tuple[frozenset[str], str]] = [
     ),
     (frozenset({"en:tofu", "en:soy-products", "en:tempeh"}), "tofu"),
 ]
-
-_VALID_ITEM_TYPES = {k for k, _ in ITEM_TYPES}
 
 _OFF_IMAGE_HOSTS = (
     "images.openfoodfacts.org",
@@ -625,7 +623,7 @@ def add_item():
         except (TypeError, ValueError):
             shelf_life_days = 90
 
-        if item_type not in _VALID_ITEM_TYPES:
+        if item_type not in ITEM_TYPE_VALUES:
             item_type = "other"
 
         off_image_path = request.form.get("off_image_path", "").strip()
@@ -1003,7 +1001,7 @@ def update_item(item_id):
     except ValueError:
         flash("Invalid expiry date.", "error")
         return redirect(url_for("perishables.item_detail", item_id=item_id))
-    if new_item_type not in _VALID_ITEM_TYPES:
+    if new_item_type not in ITEM_TYPE_VALUES:
         flash("Invalid item type.", "error")
         return redirect(url_for("perishables.item_detail", item_id=item_id))
     if len(new_location) > 32:
@@ -1225,7 +1223,6 @@ def remove_expired():
     return redirect(url_for("perishables.dashboard"))
 
 
-_VALID_ITEM_TYPES = {v for v, _ in ITEM_TYPES}
 _VALID_FREQUENCIES = {"high", "medium", "low"}
 _VALID_BULK_ACTIONS = {"used", "discard", "checkin", "relocate"}
 
@@ -1235,7 +1232,7 @@ _VALID_BULK_ACTIONS = {"used", "discard", "checkin", "relocate"}
 def update_type(item_id):
     item = _get_user_item(item_id)
     new_type = request.form.get("item_type", "").strip()
-    if new_type not in _VALID_ITEM_TYPES:
+    if new_type not in ITEM_TYPE_VALUES:
         return jsonify({"ok": False, "error": "Invalid type."}), 400
     item.item_type = new_type
     db.session.commit()

@@ -6,6 +6,7 @@ from wtforms.fields import DateField
 from wtforms.validators import DataRequired, Length, ValidationError
 
 from app.domain.expiry import latest_allowed_expiry
+from app.domain.items import ITEM_TYPES
 
 
 INGREDIENT_TYPE_MAP: dict[str, str] = {
@@ -213,21 +214,6 @@ LOCATIONS = [
     ("cupboard", "Cupboard"),
     ("counter", "Counter"),
 ]
-
-ITEM_TYPES = [
-    ("unknown", "Unknown"),
-    ("sauce", "Sauce"),
-    ("oil", "Oil"),
-    ("spice", "Spice"),
-    ("condiment", "Condiment"),
-    ("produce", "Produce"),
-    ("dried", "Dried goods"),
-    ("tofu", "Tofu"),
-    ("seafood", "Seafood"),
-    ("dairy", "Dairy"),
-    ("other", "Other"),
-]
-
 
 class AddItemForm(FlaskForm):
     name = StringField("Item name", validators=[DataRequired(), Length(min=1, max=256)])

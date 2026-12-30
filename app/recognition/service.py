@@ -21,23 +21,10 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Optional
 
+from app.domain.items import ITEM_TYPE_VALUES
 from app.logging_config import get_logger
 
 logger = get_logger(__name__)
-
-VALID_ITEM_TYPES = {
-    "sauce",
-    "oil",
-    "spice",
-    "condiment",
-    "produce",
-    "dried",
-    "tofu",
-    "seafood",
-    "dairy",
-    "other",
-    "unknown",
-}
 
 RECOGNITION_PROMPT = """
 You are a food item recognition assistant for an Asian pantry management app.
@@ -223,7 +210,7 @@ def _call_vision_api(
             pass
 
     item_type = data.get("item_type", "unknown")
-    if item_type not in VALID_ITEM_TYPES:
+    if item_type not in ITEM_TYPE_VALUES:
         item_type = "unknown"
 
     result = RecognitionResult(

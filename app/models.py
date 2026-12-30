@@ -62,8 +62,7 @@ class Item(db.Model):
         db.String(32),
         nullable=False,
         default="unknown",
-        # Valid values: sauce, oil, spice, condiment, produce, dried,
-        #               tofu, seafood, dairy, other, unknown
+        # valid values: app/domain/items.py ITEM_TYPES
     )
     expiry_date = db.Column(db.Date, nullable=False)
 
