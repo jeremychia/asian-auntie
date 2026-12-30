@@ -47,7 +47,7 @@
     </p>
   </div>
 
-  <form method="POST" action="{{ url_for('notifications.delete_account') }}" id="delete-form">
+  <form method="POST" action="{{ url_for('settings.delete_account') }}" id="delete-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="delete-confirm-field">
       <label class="settings-label" for="confirm-input">
@@ -57,7 +57,7 @@
              class="settings-input" placeholder="DELETE MY ACCOUNT">
     </div>
     <div class="delete-actions">
-      <a href="{{ url_for('notifications.settings') }}" class="btn btn-secondary">
+      <a href="{{ url_for('settings.settings') }}" class="btn btn-secondary">
         Cancel — keep my account
       </a>
       <button type="submit" id="delete-btn" class="btn btn-danger" disabled>

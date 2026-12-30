@@ -1,5 +1,4 @@
 import json
-from collections import Counter
 from datetime import datetime, timezone
 
 from flask import jsonify, redirect, render_template, request, url_for
@@ -7,11 +6,7 @@ from flask_login import current_user, login_required
 
 from app.extensions import db
 from app.onboarding import onboarding_bp
-from app.recipes.data import RECIPES
-
-# Cuisines available in the recipe corpus, with counts pre-computed at module load
-CUISINE_COUNTS = dict(Counter(r["cuisine"] for r in RECIPES))
-ALL_CUISINES = sorted(CUISINE_COUNTS.keys())
+from app.recipes.cuisines import ALL_CUISINES, CUISINE_COUNTS
 
 # Locations shown in the wizard.  The value is the stored code.
 LOCATIONS = [

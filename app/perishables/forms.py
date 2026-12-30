@@ -206,15 +206,6 @@ INGREDIENT_TYPE_MAP: dict[str, str] = {
     "Vanilla extract": "other",
 }
 
-LOCATIONS = [
-    ("", "Not specified"),
-    ("fridge", "Fridge"),
-    ("freezer", "Freezer"),
-    ("pantry", "Pantry"),
-    ("cupboard", "Cupboard"),
-    ("counter", "Counter"),
-]
-
 
 class AddItemForm(FlaskForm):
     name = StringField("Item name", validators=[DataRequired(), Length(min=1, max=256)])

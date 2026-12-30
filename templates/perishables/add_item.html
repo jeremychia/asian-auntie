@@ -646,7 +646,7 @@ startBarcode();
       <div>
         <div class="add-field-row">
           <span class="add-field-label">Where is it?</span>
-          <a href="{{ url_for('notifications.settings') }}#locations" class="add-field-hint">Edit locations</a>
+          <a href="{{ url_for('settings.settings') }}#locations" class="add-field-hint">Edit locations</a>
         </div>
         {# Hidden input for location — driven by chips below #}
         {{ form.location(id="location", style="display:none", maxlength="32") }}
@@ -774,7 +774,7 @@ function toggleMore() {
       <div>
         <div class="add-field-row">
           <span class="add-field-label">Where is it?</span>
-          <a href="{{ url_for('notifications.settings') }}#locations" class="add-field-hint">Edit locations</a>
+          <a href="{{ url_for('settings.settings') }}#locations" class="add-field-hint">Edit locations</a>
         </div>
         {{ form.location(id="location", style="display:none", maxlength="32") }}
         <div class="add-chips" id="location-chips" role="group" aria-label="Storage location"></div>

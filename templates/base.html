@@ -70,7 +70,7 @@
             <span aria-hidden="true" style="margin-right:4px">+</span> Add item
           </a>
           <a href="{{ url_for('recipes.index') }}" class="nav-link{% if request.path.startswith('/recipes') %} nav-link--active{% endif %}">Recipes</a>
-          <a href="{{ url_for('notifications.settings') }}" class="nav-link{% if request.path == '/settings' %} nav-link--active{% endif %}">Settings</a>
+          <a href="{{ url_for('settings.settings') }}" class="nav-link{% if request.path == '/settings' %} nav-link--active{% endif %}">Settings</a>
           <form method="post" action="{{ url_for('auth.logout') }}" style="margin:0;display:flex;align-items:center">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
             <button type="submit" class="nav-logout">Log out</button>
@@ -103,7 +103,7 @@
         <svg><use href="#nav-i-book"/></svg>
         <span class="tab-label">Recipes</span>
       </a>
-      <a href="{{ url_for('notifications.settings') }}"
+      <a href="{{ url_for('settings.settings') }}"
          class="tab{% if request.path == '/settings' %} tab--active{% endif %}"
          aria-label="Settings">
         <svg><use href="#nav-i-gear"/></svg>
