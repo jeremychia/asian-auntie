@@ -54,7 +54,7 @@
   {# ── Header — photo hero, plain header, or edit mode ──────────── #}
   {% if is_editing %}
 
-  <a href="{{ url_for('perishables.edit_photos', item_id=item.id) }}"
+  <a href="{{ url_for('photos.edit_photos', item_id=item.id) }}"
      class="btn btn-secondary btn-full"
      style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:0.5rem;margin-bottom:1rem">
     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"

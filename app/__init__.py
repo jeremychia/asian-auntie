@@ -117,55 +117,6 @@ def create_app():
             )
         return response
 
-    from flask import Response, abort
-    from flask_login import login_required
-
-    def _photo_response(photo_path: str):
-        from app.storage import read_photo_file
-
-        try:
-            data = read_photo_file(photo_path)
-        except FileNotFoundError:
-            abort(404)
-        response = Response(data, content_type="image/jpeg")
-        response.headers["Cache-Control"] = "private, max-age=604800"
-        return response
-
-    @app.route("/photo/<int:photo_id>")
-    @login_required
-    def serve_photo(photo_id):
-        from app.models import ItemPhoto
-
-        photo = db.session.get(ItemPhoto, photo_id)
-        if not photo or photo.item.user_id != current_user.id:
-            abort(403)
-
-        # an open food facts image is stored as its url when the download failed at add time
-        if photo.photo_path.startswith("https://") and not photo.photo_path.startswith(
-            "https://storage.googleapis.com/"
-        ):
-            from app.integrations import open_food_facts as off
-
-            try:
-                data, content_type = off.fetch_image(photo.photo_path, timeout=10)
-            except Exception:
-                abort(404)
-            response = Response(data, content_type=content_type)
-            response.headers["Cache-Control"] = "private, max-age=604800"
-            return response
-
-        return _photo_response(photo.photo_path)
-
-    # Serves photos during the confirm step (before the item is saved to DB).
-    # Supports both local-disk and GCS storage to match _save_photo_bytes.
-    @app.route("/uploads/<path:filename>")
-    @login_required
-    def uploaded_file(filename):
-        expected_prefix = f"users/{current_user.id}/"
-        if not filename.startswith(expected_prefix):
-            abort(403)
-        return _photo_response(filename)
-
     # Register blueprints
     from app.main.routes import main_bp
     from app.auth.routes import auth_bp
@@ -176,6 +127,7 @@ def create_app():
     from app.notifications import notifications_bp
     from app.onboarding import onboarding_bp
     from app.settings import settings_bp
+    from app.photos import photos_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
@@ -186,6 +138,7 @@ def create_app():
     app.register_blueprint(notifications_bp)
     app.register_blueprint(onboarding_bp)
     app.register_blueprint(settings_bp)
+    app.register_blueprint(photos_bp)
 
     @app.context_processor
     def inject_vapid_public_key():
