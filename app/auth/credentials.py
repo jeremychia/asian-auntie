@@ -1,4 +1,6 @@
-from app.extensions import bcrypt
+from sqlalchemy.exc import IntegrityError
+
+from app.extensions import bcrypt, db
 from app.models import User
 
 _unknown_user_hash: str | None = None
@@ -17,3 +19,18 @@ def user_for_login(username: str, password: str) -> User | None:
     password_hash = user.password_hash if user else _unknown_user_hash
     password_matches = bcrypt.check_password_hash(password_hash, password)
     return user if user and password_matches else None
+
+
+def create_user(username: str, password: str) -> User | None:
+    """The new account, or None when the username is taken, even by a sign-up a moment earlier."""
+    user = User(
+        username=username.strip(),
+        password_hash=bcrypt.generate_password_hash(password).decode("utf-8"),
+    )
+    db.session.add(user)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return None
+    return user

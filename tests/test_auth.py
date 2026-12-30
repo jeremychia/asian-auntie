@@ -75,3 +75,23 @@ def test_logout(auth_client):
 def test_dashboard_requires_login(client):
     r = client.get("/dashboard", follow_redirects=False)
     assert r.status_code in (302, 401)
+
+
+def test_register_answers_taken_when_a_sign_up_a_moment_earlier_took_the_name(
+    client, db, user, monkeypatch
+):
+    from app.auth.forms import RegisterForm
+
+    # two sign-ups at once both pass the form's check before either is saved
+    monkeypatch.setattr(RegisterForm, "validate_username", lambda self, field: None)
+    response = client.post(
+        "/register", data={"username": user.username, "password": "securepass1"}
+    )
+    assert response.status_code == 200
+    assert b"already in use" in response.data
+
+
+def test_create_user_refuses_a_name_already_taken(user):
+    from app.auth import credentials
+
+    assert credentials.create_user(user.username, "securepass1") is None

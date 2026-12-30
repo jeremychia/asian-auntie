@@ -10,8 +10,8 @@ from flask_jwt_extended import (
 )
 from marshmallow import Schema, fields, validate, ValidationError
 
-from app.auth.credentials import user_for_login
-from app.extensions import db, bcrypt, limiter
+from app.auth.credentials import create_user, user_for_login
+from app.extensions import db, limiter
 from app.models import User, RefreshToken
 from app.logging_config import get_logger
 
@@ -61,13 +61,9 @@ def register():
     if not username:
         return jsonify({"error": "Username is required."}), 422
 
-    if User.query.filter_by(username=username).first():
+    user = create_user(username, data["password"])
+    if user is None:
         return jsonify({"error": "That username is already in use."}), 409
-
-    password_hash = bcrypt.generate_password_hash(data["password"]).decode("utf-8")
-    user = User(username=username, password_hash=password_hash)
-    db.session.add(user)
-    db.session.commit()
 
     logger.info("api_register_success", user_id=user.id)
     return jsonify({"user_id": user.id}), 201

@@ -1,9 +1,8 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_user, logout_user, login_required, current_user
 
-from app.extensions import db, bcrypt, limiter
-from app.models import User
-from app.auth.credentials import user_for_login
+from app.extensions import limiter
+from app.auth.credentials import create_user, user_for_login
 from app.auth.forms import LoginForm, RegisterForm
 from app.logging_config import get_logger
 from app.redirects import same_site_path
@@ -46,13 +45,10 @@ def register():
 
     form = RegisterForm()
     if form.validate_on_submit():
-        username = form.username.data.strip()
-        password_hash = bcrypt.generate_password_hash(form.password.data).decode(
-            "utf-8"
-        )
-        user = User(username=username, password_hash=password_hash)
-        db.session.add(user)
-        db.session.commit()
+        user = create_user(form.username.data, form.password.data)
+        if user is None:
+            form.username.errors.append("That username is already in use.")
+            return render_template("auth/register.html", form=form)
         login_user(user, remember=True)
         logger.info("register_success", user_id=user.id)
         return redirect(url_for("onboarding.index"))
