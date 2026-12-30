@@ -66,7 +66,7 @@ def contribute_to_off(item) -> None:
             data=encoded,
             method="POST",
             headers={
-                "User-Agent": "AsianAuntie/1.0 (jeremyjchia@gmail.com)",
+                "User-Agent": current_app.config["OFF_USER_AGENT"],
                 "Content-Type": "application/x-www-form-urlencoded",
             },
         )

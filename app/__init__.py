@@ -140,37 +140,19 @@ def create_app():
         if not photo or photo.item.user_id != current_user.id:
             abort(403)
 
-        # External URLs stored as fallback when barcode-image download failed at
-        # add-time (e.g. images.openfoodfacts.org).  Proxy them so the browser
-        # never sees the origin URL, keeping auth intact.
-        _ALLOWED_PHOTO_HOSTS = (
-            "images.openfoodfacts.org",
-            "images.openfoodfacts.net",
-            "static.openfoodfacts.org",
-        )
+        # an open food facts image is stored as its url when the download failed at add time
         if photo.photo_path.startswith("https://") and not photo.photo_path.startswith(
             "https://storage.googleapis.com/"
         ):
-            from urllib.parse import urlparse as _urlparse
-            import urllib.request as _urlrequest
-            from flask import Response
+            from app.integrations import open_food_facts as off
 
-            parsed = _urlparse(photo.photo_path)
-            if parsed.scheme != "https" or parsed.netloc not in _ALLOWED_PHOTO_HOSTS:
-                abort(404)
             try:
-                req = _urlrequest.Request(
-                    photo.photo_path,
-                    headers={"User-Agent": "AsianAuntie/1.0 (jeremyjchia@gmail.com)"},
-                )
-                with _urlrequest.urlopen(req, timeout=10) as r:
-                    data = r.read()
-                    ct = r.headers.get("Content-Type", "image/jpeg")
-                flask_resp = Response(data, content_type=ct)
-                flask_resp.headers["Cache-Control"] = "private, max-age=604800"
-                return flask_resp
+                data, content_type = off.fetch_image(photo.photo_path, timeout=10)
             except Exception:
                 abort(404)
+            response = Response(data, content_type=content_type)
+            response.headers["Cache-Control"] = "private, max-age=604800"
+            return response
 
         return _photo_response(photo.photo_path)
 

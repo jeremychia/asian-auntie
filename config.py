@@ -54,6 +54,11 @@ class Config:
     OFF_USERNAME = os.environ.get("OFF_USERNAME", "")
     OFF_PASSWORD = os.environ.get("OFF_PASSWORD", "")
     OFF_API_URL = os.environ.get("OFF_API_URL", "https://world.openfoodfacts.org")
+    # open food facts asks every client to name itself and give a contact
+    OFF_USER_AGENT = os.environ.get(
+        "OFF_USER_AGENT",
+        "AsianAuntie/1.0 (+https://github.com/jeremychia/asian-auntie)",
+    )
 
     # Session cookies — Secure flag is added by ProductionConfig only (requires HTTPS)
     SESSION_COOKIE_HTTPONLY = True
