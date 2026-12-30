@@ -63,7 +63,9 @@ def barcode_lookup():
         try:
             image_bytes, _ = off.fetch_image(image_url)
             image_path = save_compressed(image_bytes, f"{barcode}.jpg")
-        except Exception:
+        except Exception as error:
+            # the photo route fetches it from open food facts on each view instead
+            logger.warning("off_image_download_failed", error=type(error).__name__)
             image_path = image_url
 
     # open food facts text can run longer than our columns; keep what fits
