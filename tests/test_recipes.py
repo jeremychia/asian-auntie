@@ -463,3 +463,23 @@ def test_landing_search_lists_the_recipes_page_top_matches(auth_client):
         "/recipes/search", json={"ingredients": ["Basil leaves"], "show_all": True}
     ).get_json()["results"]
     assert [r["id"] for r in landing] == [r["id"] for r in recipes_page[:12]]
+
+
+def test_every_recipe_has_its_own_id_and_an_https_link():
+    # recipes pasted into data.py by hand skip the pipeline's own renaming of clashing ids
+    from collections import Counter
+    from urllib.parse import urlparse
+
+    from app.recipes.data import RECIPES
+
+    repeated = [
+        recipe_id
+        for recipe_id, count in Counter(r["id"] for r in RECIPES).items()
+        if count > 1
+    ]
+    not_https = [
+        r["id"]
+        for r in RECIPES
+        if r.get("source_url") and urlparse(r["source_url"]).scheme != "https"
+    ]
+    assert (repeated, not_https) == ([], [])
