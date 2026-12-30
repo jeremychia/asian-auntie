@@ -778,3 +778,49 @@ def test_audit_leaves_an_item_removed_elsewhere_unchanged(auth_client, db, user)
     assert (item.removal_reason, item.removed_at) == ("discarded", removed_at)
     db.session.delete(item)
     db.session.commit()
+
+
+def test_update_item_refuses_expiry_beyond_five_years(auth_client, db, item):
+    original_expiry = item.expiry_date
+    auth_client.post(
+        f"/items/{item.id}/edit",
+        data={"name": item.name, "expiry_date": "9999-12-31", "item_type": "sauce"},
+    )
+    db.session.refresh(item)
+    assert item.expiry_date == original_expiry
+
+
+def test_update_item_keeps_a_brand_as_long_as_the_column_allows(auth_client, db, item):
+    # open food facts brands can run past 128 characters; the column holds 256
+    long_brand = "B" * 200
+    auth_client.post(
+        f"/items/{item.id}/edit",
+        data={
+            "name": item.name,
+            "expiry_date": future_date(30),
+            "item_type": "sauce",
+            "brands": long_brand,
+        },
+    )
+    db.session.refresh(item)
+    assert item.brands == long_brand
+
+
+def test_barcode_lookup_trims_open_food_facts_text_to_the_column(
+    auth_client, monkeypatch
+):
+    import app.perishables.add as add_module
+
+    monkeypatch.setattr(
+        add_module.off,
+        "lookup_product",
+        lambda barcode: {
+            "product_name": "Soy",
+            "brands": "B" * 300,
+            "quantity": "Q" * 80,
+        },
+    )
+    found = auth_client.post(
+        "/items/barcode_lookup", json={"barcode": "12345678"}
+    ).get_json()
+    assert (len(found["brands"]), len(found["quantity"])) == (256, 64)

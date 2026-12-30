@@ -14,7 +14,7 @@ from flask_login import login_required, current_user
 
 from app.extensions import db, limiter
 from app.integrations import open_food_facts as off
-from app.models import Item
+from app.models import ITEM_TEXT_LIMITS, Item
 from app.photos.files import attach_photos, owned_photos, save_compressed, save_uploads
 from app.domain.items import ITEM_TYPE_VALUES
 from app.perishables.forms import (
@@ -66,8 +66,11 @@ def barcode_lookup():
         except Exception:
             image_path = image_url
 
-    brands = (product.get("brands") or "").strip() or None
-    quantity = (product.get("quantity") or "").strip() or None
+    # open food facts text can run longer than our columns; keep what fits
+    brands = (product.get("brands") or "").strip()[: ITEM_TEXT_LIMITS["brands"]] or None
+    quantity = (product.get("quantity") or "").strip()[
+        : ITEM_TEXT_LIMITS["quantity"]
+    ] or None
     ingredients_text = (product.get("ingredients_text") or "").strip() or None
     labels_tags = json.dumps(product.get("labels_tags") or [])
     categories_tags = json.dumps(product.get("categories_tags") or [])

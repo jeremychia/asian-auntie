@@ -16,12 +16,13 @@ from flask import (
 from flask_login import login_required, current_user
 
 from app.extensions import db
-from app.models import Item
+from app.models import ITEM_TEXT_LIMITS, Item
 from app.domain.items import ITEM_TYPE_VALUES
 from pantry_core.items import PANTRY_ITEMS
 from app.domain.locations import user_locations
 from app.logging_config import get_logger
 from app.perishables import perishables_bp
+from app.perishables.forms import ItemFieldsForm
 
 logger = get_logger(__name__)
 
@@ -162,6 +163,7 @@ def item_detail(item_id):
         is_editing=False,
         pantry_items_list=PANTRY_ITEMS,
         tags=_parse_tags(item.labels_tags),
+        limits=ITEM_TEXT_LIMITS,
     )
 
 
@@ -178,6 +180,7 @@ def edit_item(item_id):
         pantry_items_list=PANTRY_ITEMS,
         next_url=request.args.get("next"),
         tags=_parse_tags(item.labels_tags),
+        limits=ITEM_TEXT_LIMITS,
     )
 
 
@@ -245,57 +248,22 @@ def update_quantity_state(item_id):
 @login_required
 def update_item(item_id):
     item = Item.owned_or_404(item_id, current_user.id)
-    new_name = request.form.get("name", "").strip()
-    new_expiry = request.form.get("expiry_date", "").strip()
-    new_item_type = request.form.get("item_type", "").strip()
-    new_location = request.form.get("location", "").strip().lower()
-    new_standard_name = request.form.get("standard_name", "").strip()
-    new_barcode = request.form.get("barcode", "").strip()
-    new_brands = request.form.get("brands", "").strip()
-    new_quantity = request.form.get("quantity", "").strip()
-    new_nutriscore = request.form.get("off_nutriscore_grade", "").strip().upper()
-    new_nova = request.form.get("off_nova_group", "").strip()
-    if not new_name or len(new_name) > 256:
-        flash("Item name is required and must be under 256 characters.", "error")
+    form = ItemFieldsForm()
+    if not form.validate():
+        first_error = next(iter(form.errors.values()))[0]
+        flash(first_error, "error")
         return redirect(url_for("perishables.item_detail", item_id=item_id))
-    if new_standard_name and len(new_standard_name) > 256:
-        flash("Ingredient name is too long.", "error")
-        return redirect(url_for("perishables.item_detail", item_id=item_id))
-    if new_barcode and len(new_barcode) > 64:
-        flash("Barcode is too long.", "error")
-        return redirect(url_for("perishables.item_detail", item_id=item_id))
-    if new_brands and len(new_brands) > 128:
-        flash("Brand name is too long.", "error")
-        return redirect(url_for("perishables.item_detail", item_id=item_id))
-    if new_quantity and len(new_quantity) > 64:
-        flash("Size is too long.", "error")
-        return redirect(url_for("perishables.item_detail", item_id=item_id))
-    if new_nutriscore and new_nutriscore not in ("A", "B", "C", "D", "E"):
-        flash("Invalid Nutri-Score grade.", "error")
-        return redirect(url_for("perishables.item_detail", item_id=item_id))
-    if new_nova and new_nova not in ("1", "2", "3", "4"):
-        flash("Invalid NOVA group.", "error")
-        return redirect(url_for("perishables.item_detail", item_id=item_id))
-    try:
-        parsed_expiry = date.fromisoformat(new_expiry)
-    except ValueError:
-        flash("Invalid expiry date.", "error")
-        return redirect(url_for("perishables.item_detail", item_id=item_id))
-    if new_item_type not in ITEM_TYPE_VALUES:
-        flash("Invalid item type.", "error")
-        return redirect(url_for("perishables.item_detail", item_id=item_id))
-    if len(new_location) > 32:
-        flash("Location name is too long.", "error")
-        return redirect(url_for("perishables.item_detail", item_id=item_id))
-    item.set_name(new_name, new_standard_name)
-    item.expiry_date = parsed_expiry
-    item.item_type = new_item_type
-    item.location = new_location or None
-    item.barcode = new_barcode or None
-    item.brands = new_brands or None
-    item.quantity = new_quantity or None
-    item.off_nutriscore_grade = new_nutriscore or None
-    item.off_nova_group = int(new_nova) if new_nova else None
+    item.set_name(form.name.data, form.standard_name.data or "")
+    item.expiry_date = form.expiry_date.data
+    item.item_type = form.item_type.data
+    item.location = (form.location.data or "").lower() or None
+    item.barcode = form.barcode.data or None
+    item.brands = form.brands.data or None
+    item.quantity = form.quantity.data or None
+    item.off_nutriscore_grade = form.off_nutriscore_grade.data or None
+    item.off_nova_group = (
+        int(form.off_nova_group.data) if form.off_nova_group.data else None
+    )
     db.session.commit()
     return redirect(
         _safe_next(request.form.get("next"))

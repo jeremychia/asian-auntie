@@ -3,10 +3,18 @@ from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileAllowed
 from wtforms import StringField, SelectField, SubmitField, HiddenField
 from wtforms.fields import DateField
-from wtforms.validators import DataRequired, Length, ValidationError
+from wtforms.validators import AnyOf, DataRequired, Length, Optional, ValidationError
 
 from app.domain.expiry import latest_allowed_expiry
 from app.domain.items import ITEM_TYPES
+from app.models import ITEM_TEXT_LIMITS
+
+NUTRISCORE_GRADES = ("A", "B", "C", "D", "E")
+NOVA_GROUPS = ("1", "2", "3", "4")
+
+
+def _strip(value):
+    return value.strip() if isinstance(value, str) else value
 
 
 INGREDIENT_TYPE_MAP: dict[str, str] = {
@@ -207,18 +215,78 @@ INGREDIENT_TYPE_MAP: dict[str, str] = {
 }
 
 
-class AddItemForm(FlaskForm):
-    name = StringField("Item name", validators=[DataRequired(), Length(min=1, max=256)])
+class ItemFieldsForm(FlaskForm):
+    """The item fields a person sets, checked the same way when adding and editing."""
+
+    name = StringField(
+        "Item name",
+        filters=[_strip],
+        validators=[
+            DataRequired("Item name is required."),
+            Length(max=ITEM_TEXT_LIMITS["name"], message="Item name is too long."),
+        ],
+    )
     standard_name = StringField(
-        "Standard ingredient name", validators=[Length(max=256)]
+        "Standard ingredient name",
+        filters=[_strip],
+        validators=[
+            Length(
+                max=ITEM_TEXT_LIMITS["standard_name"],
+                message="Ingredient name is too long.",
+            )
+        ],
     )
     item_type = SelectField("Type", choices=ITEM_TYPES, default="unknown")
-    location = StringField("Location", validators=[Length(max=32)])
+    location = StringField(
+        "Location",
+        filters=[_strip],
+        validators=[
+            Length(
+                max=ITEM_TEXT_LIMITS["location"], message="Location name is too long."
+            )
+        ],
+    )
     expiry_date = DateField("Expiry date", validators=[DataRequired()])
+    barcode = StringField(
+        "Barcode (optional)",
+        filters=[_strip],
+        validators=[
+            Length(max=ITEM_TEXT_LIMITS["barcode"], message="Barcode is too long.")
+        ],
+    )
+    brands = HiddenField(
+        filters=[_strip],
+        validators=[
+            Length(max=ITEM_TEXT_LIMITS["brands"], message="Brand name is too long.")
+        ],
+    )
+    quantity = HiddenField(
+        filters=[_strip],
+        validators=[
+            Length(max=ITEM_TEXT_LIMITS["quantity"], message="Size is too long.")
+        ],
+    )
+    off_nutriscore_grade = HiddenField(
+        filters=[lambda value: (value or "").strip().upper()],
+        validators=[Optional(), AnyOf(NUTRISCORE_GRADES, "Invalid Nutri-Score grade.")],
+    )
+    off_nova_group = HiddenField(
+        filters=[_strip],
+        validators=[Optional(), AnyOf(NOVA_GROUPS, "Invalid NOVA group.")],
+    )
+
+    def validate_expiry_date(self, field):
+        max_date = latest_allowed_expiry(date.today())
+        if field.data > max_date:
+            raise ValidationError(
+                "Expiry date cannot be more than 5 years in the future."
+            )
+
+
+class AddItemForm(ItemFieldsForm):
     photo = FileField(
         "Photo (optional)", validators=[FileAllowed(["jpg", "jpeg", "png", "webp"])]
     )
-    barcode = StringField("Barcode (optional)", validators=[Length(max=64)])
     photo_paths_json = (
         HiddenField()
     )  # JSON: [{"path": "...", "type": "appearance"}, ...]
@@ -227,14 +295,10 @@ class AddItemForm(FlaskForm):
     source = HiddenField()  # "barcode", "photo", or "manual"
 
     # Product detail fields — passed through hidden fields from barcode lookup
-    brands = HiddenField()
-    quantity = HiddenField()
     ingredients_text = HiddenField()
     labels_tags = HiddenField()  # JSON list
     product_data_source = HiddenField()  # "off" or "ocr"
-    off_nutriscore_grade = HiddenField()
     off_nutriscore_score = HiddenField()
-    off_nova_group = HiddenField()
     off_ecoscore_grade = HiddenField()
     off_ecoscore_score = HiddenField()
     off_categories_tags = HiddenField()  # JSON list
@@ -243,10 +307,3 @@ class AddItemForm(FlaskForm):
     off_data_quality_tags = HiddenField()  # JSON list
 
     submit = SubmitField("Save item")
-
-    def validate_expiry_date(self, field):
-        max_date = latest_allowed_expiry(date.today())
-        if field.data > max_date:
-            raise ValidationError(
-                "Expiry date cannot be more than 5 years in the future."
-            )
