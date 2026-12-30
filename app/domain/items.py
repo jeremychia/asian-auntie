@@ -13,3 +13,5 @@ ITEM_TYPES = [
 ]
 
 ITEM_TYPE_VALUES = frozenset(value for value, _ in ITEM_TYPES)
+
+REMOVAL_REASONS = frozenset({"used", "discarded", "unwanted", "mistake"})

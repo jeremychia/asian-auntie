@@ -262,3 +262,25 @@ def test_api_cannot_access_other_users_item(client, db, access_token, api_user):
     db.session.delete(item)
     db.session.delete(other)
     db.session.commit()
+
+
+def test_api_delete_item_rejects_unknown_reason(client, db, access_token, api_user):
+    item = Item(
+        user_id=api_user.id,
+        name="Keep Me",
+        item_type="other",
+        expiry_date=date.today() + timedelta(days=10),
+    )
+    db.session.add(item)
+    db.session.commit()
+
+    r = client.delete(
+        f"/api/v1/items/{item.id}",
+        json={"reason": "eaten by the cat"},
+        headers=auth_headers(access_token),
+    )
+
+    assert r.status_code == 422
+    assert db.session.get(Item, item.id).removed_at is None
+    db.session.delete(item)
+    db.session.commit()

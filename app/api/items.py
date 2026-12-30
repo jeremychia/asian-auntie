@@ -1,9 +1,9 @@
-from datetime import date, datetime, timezone
+from datetime import date
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from marshmallow import Schema, fields, validate, validates, ValidationError
 
-from app.domain.items import ITEM_TYPE_VALUES
+from app.domain.items import ITEM_TYPE_VALUES, REMOVAL_REASONS
 from app.domain.expiry import latest_allowed_expiry
 from app.extensions import db, limiter
 from app.models import Item, User
@@ -12,6 +12,7 @@ from app.logging_config import get_logger
 
 api_items_bp = Blueprint("api_items", __name__)
 logger = get_logger(__name__)
+
 
 class ItemCreateSchema(Schema):
     name = fields.Str(required=True, validate=validate.Length(min=1, max=256))
@@ -166,12 +167,22 @@ def delete_item(item_id):
     if not item:
         return jsonify({"error": "Not found."}), 404
 
-    item.removed_at = datetime.now(timezone.utc)
-    item.removal_reason = (
-        request.get_json(silent=True, force=True).get("reason", "used")
-        if request.data
-        else "used"
-    )
+    body = request.get_json(silent=True, force=True) if request.data else None
+    reason = body.get("reason", "used") if isinstance(body, dict) else "used"
+    if reason not in REMOVAL_REASONS:
+        return (
+            jsonify(
+                {
+                    "errors": {
+                        "reason": [
+                            f"must be one of: {', '.join(sorted(REMOVAL_REASONS))}"
+                        ]
+                    }
+                }
+            ),
+            422,
+        )
+    item.remove(reason)
     db.session.commit()
 
     logger.info(

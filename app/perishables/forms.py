@@ -215,6 +215,7 @@ LOCATIONS = [
     ("counter", "Counter"),
 ]
 
+
 class AddItemForm(FlaskForm):
     name = StringField("Item name", validators=[DataRequired(), Length(min=1, max=256)])
     standard_name = StringField(
