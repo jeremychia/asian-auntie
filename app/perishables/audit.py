@@ -50,10 +50,10 @@ def audit():
     done = request.args.get("done", "")
 
     if zone and done:
-        stats = flask_session.pop(
-            "audit_stats",
-            _empty_audit_stats(),
-        )
+        stats = flask_session.pop("audit_stats", _empty_audit_stats())
+        # a finished zone starts over next time, with the items it has then
+        for key in ("audit_zone", "audit_queue", "audit_idx"):
+            flask_session.pop(key, None)
         return render_template(
             "perishables/audit.html",
             view="summary",
