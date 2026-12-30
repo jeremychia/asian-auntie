@@ -33,22 +33,30 @@ uv run flask --app wsgi db migrate -m "..."
 ```
 app/
   __init__.py          # app factory
-  models.py            # SQLAlchemy models
+  models.py            # SQLAlchemy models; Item.set_name, remove, restore, owned_or_404
   extensions.py        # db, login_manager, etc.
+  storage.py           # save, read and delete photo files (cloud storage or local folder)
+  domain/              # business rules with no Flask: item types, removal reasons, expiry, locations
+  integrations/        # Open Food Facts client
   auth/                # login / register routes + forms
-  perishables/         # pantry item CRUD (main feature)
-    routes.py
-    forms.py           # AddItemForm, PANTRY_ITEMS, LOCATIONS, ITEM_TYPES
+  perishables/         # the pantry (main feature)
+    add.py             # add an item: photo, barcode or manual, one function per step
+    items.py           # dashboard and changes to existing items
+    audit.py           # the pantry check
+    forms.py           # AddItemForm, INGREDIENT_TYPE_MAP
+  photos/              # photo routes and upload handling
   recipes/             # recipe search + display
+  settings/            # settings page and account deletion
   api/                 # JWT-auth REST endpoints
-  recognition/         # OpenAI vision service for item identification
-  notifications/       # Web Push scheduler
+  recognition/         # vision service for item identification (Groq, then OpenAI)
+  notifications/       # Web Push subscribe and the daily scheduler
+pantry_core/           # PANTRY_ITEMS and the ingredient matcher; no Flask, shared with pipeline/
 config.py              # Config / DevelopmentConfig / ProductionConfig
 migrations/versions/   # Alembic migration files
 templates/             # Jinja2 templates
 static/                # CSS, JS, icons
 uploads/               # user-uploaded photos (gitignored)
-pipeline/              # offline recipe scraping pipeline
+pipeline/              # offline recipe scraping pipeline, with its own pyproject.toml
 ```
 
 ## Data model — Item
@@ -59,26 +67,26 @@ Key fields on the `Item` model (`app/models.py`):
 | ---------------- | ----------- | ------------------------------------------------------------------------------------------------------- |
 | `name`           | String(256) | Raw name as entered/recognised (e.g. "Creamises Kokomilch")                                             |
 | `standard_name`  | String(256) | Canonical pantry ingredient mapped from `PANTRY_ITEMS` (e.g. "Coconut milk") — used for recipe matching |
-| `item_type`      | String(32)  | Enum: sauce, oil, spice, condiment, produce, dried, tofu, seafood, dairy, other, unknown                |
-| `location`       | String(32)  | Storage location: fridge, freezer, pantry, cupboard, counter                                            |
+| `item_type`      | String(32)  | One of `ITEM_TYPES` in `app/domain/items.py`                                                            |
+| `location`       | String(32)  | Storage location; defaults in `app/domain/locations.py`, users can set their own                        |
 | `barcode`        | String(64)  | Raw barcode value if item was identified via barcode scan                                               |
 | `expiry_date`    | Date        |                                                                                                         |
 | `removed_at`     | DateTime    | Null while active; set on use/discard/mistake                                                           |
-| `removal_reason` | String(32)  | used, discarded, unwanted, mistake                                                                      |
+| `removal_reason` | String(32)  | One of `REMOVAL_REASONS` in `app/domain/items.py`; set only through `Item.remove`                       |
 
 ## Item add flow
 
-Three paths all converge at a `step=confirm` POST that creates the item:
+Photo and barcode end at a `step=confirm` POST that creates the item; manual saves from `step=manual`. Each step is its own function in `app/perishables/add.py`:
 
 1. **Photo** — user takes photos → AI recognition → confirm card pre-filled
 2. **Barcode** — JS scans barcode → `barcode_lookup` endpoint hits Open Food Facts → `barcode_confirm` step → confirm card
 3. **Manual** — plain form, no recognition
 
-`standard_name` is auto-populated via `_fuzzy_standard_name()` in `routes.py` using the same subsequence-matching algorithm as the frontend autocomplete. Users can override it in the confirm/manual form.
+`Item.set_name` sets `standard_name`: the ingredient the user picked, or else the best `pantry_core.matching.normalize_ingredient` match for the name. Every add and edit path, web and API, goes through it.
 
 ## PANTRY_ITEMS list
 
-The canonical ingredient list lives in `app/perishables/forms.py` as `PANTRY_ITEMS`. It is imported by routes (for server-side fuzzy matching) and mirrored inline in `add_item.html` (for the client-side autocomplete). **Keep both in sync** when adding entries.
+The canonical ingredient list lives in `pantry_core/items.py` as `PANTRY_ITEMS`. The app, the pipeline and the scripts import it from there. The add-item page receives it from the server, so there is no second copy to keep in sync.
 
 ## Migrations
 
@@ -90,7 +98,7 @@ def upgrade():
         batch_op.add_column(sa.Column("my_col", sa.String(64), nullable=True))
 ```
 
-Revision IDs must be unique across all files in `migrations/versions/`. The current head is `b1c2d3e4f5a6`.
+Revision IDs must be unique across all files in `migrations/versions/`. Find the current head with `uv run flask --app wsgi db heads`.
 
 ## Environment variables
 
@@ -98,7 +106,8 @@ See `.env.example`. Key vars:
 
 - `FLASK_SECRET_KEY`
 - `DATABASE_URL` (defaults to SQLite)
-- `OPENAI_API_KEY` — required for photo recognition
+- `GROQ_API_KEY` or `OPENAI_API_KEY` — photo recognition; Groq is tried first
+- `OFF_USER_AGENT` — name and contact sent to Open Food Facts
 - `VAPID_PRIVATE_KEY` / `VAPID_PUBLIC_KEY` — for Web Push notifications
 
 ## Style conventions
