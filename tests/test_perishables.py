@@ -938,3 +938,21 @@ def test_a_double_tap_in_the_check_does_not_skip_the_next_item(auth_client, db, 
     for each in items:
         db.session.delete(each)
     db.session.commit()
+
+
+def test_manual_add_saves_the_location_in_lowercase(auth_client, db, user):
+    # the pantry check groups zones by the saved value, so "Fridge" would be a second fridge
+    auth_client.post(
+        "/items/add",
+        data={
+            "step": "manual",
+            "name": "Kaya",
+            "item_type": "condiment",
+            "expiry_date": future_date(30),
+            "location": "Fridge",
+        },
+    )
+    created = Item.query.filter_by(user_id=user.id, name="Kaya").one()
+    assert created.location == "fridge"
+    db.session.delete(created)
+    db.session.commit()

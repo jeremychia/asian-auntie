@@ -524,6 +524,9 @@ checkExpiryWarning();
     const input = document.getElementById('location');
     if (!container || !input) return;
     const current = (input.value || 'pantry').toLowerCase();
+    const shown = LOCATIONS.find(l => l.id === current);
+    // the chip that looks picked is the one that gets saved
+    if (!input.value && shown) input.value = shown.label;
     container.innerHTML = '';
     LOCATIONS.forEach(l => {
       const active = current === l.id;

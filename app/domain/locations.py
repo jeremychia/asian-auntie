@@ -13,3 +13,8 @@ def user_locations(user) -> list[str]:
         if isinstance(locations, list) and locations:
             return locations
     return DEFAULT_LOCATIONS
+
+
+def location_code(name: str | None) -> str | None:
+    """Items store a location in lowercase; pages show it with the user's own spelling."""
+    return (name or "").strip().lower() or None
