@@ -45,14 +45,10 @@ def dashboard():
     )
     today = date.today()
 
-    # Group by most-specific available key: barcode > standard_name > name.
-    # defaultdict preserves insertion order (Python 3.7+) and raw_items is
-    # already sorted by expiry_date, so items[0] in each group is always the
-    # soonest-expiring — no re-sort needed.
+    # raw_items is sorted by expiry, so each group's first item expires soonest
     groups: dict = defaultdict(list)
     for item in raw_items:
-        key = item.barcode or item.standard_name or item.name
-        groups[key].append(item)
+        groups[item.group_key].append(item)
 
     user_locs = user_locations(current_user)
     location_lookup = {loc.lower(): loc for loc in user_locs}
@@ -110,7 +106,7 @@ def dashboard():
 @login_required
 def group_detail(group_key):
     today = date.today()
-    items = (
+    candidates = (
         Item.query.filter(
             Item.user_id == current_user.id,
             Item.removed_at.is_(None),
@@ -123,6 +119,8 @@ def group_detail(group_key):
         .order_by(Item.expiry_date.asc())
         .all()
     )
+    # the same items the dashboard card counts, not every item sharing one of the three
+    items = [item for item in candidates if item.group_key == group_key]
     if not items:
         abort(404)
     return render_template(
