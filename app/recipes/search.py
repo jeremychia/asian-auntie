@@ -325,7 +325,13 @@ def _recipes_passing_filters(
         if website and recipe.get("source", "") != website:
             continue
         minutes = parse_cook_time(recipe.get("cook_time", ""))
-        if minutes is not None and not cook_time_min <= minutes <= cook_time_max:
+        if minutes is not None and minutes < cook_time_min:
+            continue
+        if (
+            minutes is not None
+            and cook_time_max is not None
+            and minutes > cook_time_max
+        ):
             continue
         yield idx, recipe
 
@@ -336,7 +342,7 @@ def find_recipes(
     cuisines: list[str] = (),
     website: str = "",
     cook_time_min: int = 0,
-    cook_time_max: int = 120,
+    cook_time_max: int | None = None,
 ) -> list[dict]:
     """Recipes passing every filter, scored against the ingredients.
 
