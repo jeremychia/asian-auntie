@@ -117,8 +117,19 @@ def create_app():
             )
         return response
 
-    from flask import abort, send_from_directory
+    from flask import Response, abort
     from flask_login import login_required
+
+    def _photo_response(photo_path: str):
+        from app.storage import read_photo_file
+
+        try:
+            data = read_photo_file(photo_path)
+        except FileNotFoundError:
+            abort(404)
+        response = Response(data, content_type="image/jpeg")
+        response.headers["Cache-Control"] = "private, max-age=604800"
+        return response
 
     @app.route("/photo/<int:photo_id>")
     @login_required
@@ -129,30 +140,6 @@ def create_app():
         if not photo or photo.item.user_id != current_user.id:
             abort(403)
 
-        bucket_name = app.config.get("GCS_BUCKET_NAME")
-        if bucket_name:
-            from flask import Response
-            from app.storage import download_photo
-
-            # New-style: photo_path is the object name.
-            # Legacy: photo_path was the full public URL — extract object name.
-            path = photo.photo_path
-            prefix = f"https://storage.googleapis.com/{bucket_name}/"
-            if path.startswith(prefix):
-                path = path[len(prefix) :]
-            if not path.startswith("https://"):
-                try:
-                    data = download_photo(
-                        path,
-                        bucket_name,
-                        app.config.get("GCS_CREDENTIALS_JSON"),
-                    )
-                    resp = Response(data, content_type="image/jpeg")
-                    resp.headers["Cache-Control"] = "private, max-age=604800"
-                    return resp
-                except Exception:
-                    pass  # fall through to local file serving
-
         # External URLs stored as fallback when barcode-image download failed at
         # add-time (e.g. images.openfoodfacts.org).  Proxy them so the browser
         # never sees the origin URL, keeping auth intact.
@@ -161,7 +148,9 @@ def create_app():
             "images.openfoodfacts.net",
             "static.openfoodfacts.org",
         )
-        if photo.photo_path.startswith("https://"):
+        if photo.photo_path.startswith("https://") and not photo.photo_path.startswith(
+            "https://storage.googleapis.com/"
+        ):
             from urllib.parse import urlparse as _urlparse
             import urllib.request as _urlrequest
             from flask import Response
@@ -183,38 +172,17 @@ def create_app():
             except Exception:
                 abort(404)
 
-        resp = send_from_directory(app.config["UPLOAD_FOLDER"], photo.photo_path)
-        resp.headers["Cache-Control"] = "private, max-age=604800"
-        return resp
+        return _photo_response(photo.photo_path)
 
     # Serves photos during the confirm step (before the item is saved to DB).
     # Supports both local-disk and GCS storage to match _save_photo_bytes.
     @app.route("/uploads/<path:filename>")
     @login_required
     def uploaded_file(filename):
-        from flask import Response
-
         expected_prefix = f"users/{current_user.id}/"
         if not filename.startswith(expected_prefix):
             abort(403)
-
-        bucket_name = app.config.get("GCS_BUCKET_NAME")
-        if bucket_name:
-            from app.storage import download_photo
-
-            try:
-                data = download_photo(
-                    filename,
-                    bucket_name,
-                    app.config.get("GCS_CREDENTIALS_JSON") or None,
-                )
-                resp = Response(data, content_type="image/jpeg")
-                resp.headers["Cache-Control"] = "private, max-age=604800"
-                return resp
-            except Exception:
-                abort(404)
-
-        return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+        return _photo_response(filename)
 
     # Register blueprints
     from app.main.routes import main_bp
