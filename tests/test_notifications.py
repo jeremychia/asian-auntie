@@ -1,6 +1,9 @@
 """Tests for the daily notification job."""
 
+import json
 from datetime import date, timedelta
+
+import pytest
 
 from app.models import Item, JobRun
 from app.notifications import routes as notification_routes
@@ -98,6 +101,14 @@ def test_notifications_skip_a_cooking_day_user_until_the_night_before(
     db.session.commit()
 
 
+BROWSER_SUBSCRIPTION = json.dumps(
+    {
+        "endpoint": "https://fcm.googleapis.com/fcm/send/abc123",
+        "keys": {"p256dh": "BNc-key", "auth": "auth-secret"},
+    }
+)
+
+
 def _push_failing_with(monkeypatch, status):
     from types import SimpleNamespace
 
@@ -114,7 +125,7 @@ def test_push_drops_a_subscription_the_push_service_no_longer_has(
 ):
     _push_failing_with(monkeypatch, 410)
     user.notifications_enabled = True
-    user.push_subscription = "{}"
+    user.push_subscription = BROWSER_SUBSCRIPTION
     db.session.commit()
 
     assert notification_routes.send_push_notification(user, "t", "b") is False
@@ -126,11 +137,11 @@ def test_push_keeps_the_subscription_after_a_passing_failure(
 ):
     _push_failing_with(monkeypatch, 500)
     user.notifications_enabled = True
-    user.push_subscription = "{}"
+    user.push_subscription = BROWSER_SUBSCRIPTION
     db.session.commit()
 
     assert notification_routes.send_push_notification(user, "t", "b") is False
-    assert user.push_subscription == "{}"
+    assert user.push_subscription == BROWSER_SUBSCRIPTION
 
 
 def test_pages_tell_the_browser_whether_to_save_a_subscription(auth_client, db, user):
@@ -149,3 +160,50 @@ def test_pages_tell_the_browser_whether_to_save_a_subscription(auth_client, db, 
     user.push_subscription = None
     db.session.commit()
     assert push_state() == "missing"
+
+
+def test_subscribe_keeps_only_a_browser_push_subscription(auth_client, db, user):
+    subscription = json.loads(BROWSER_SUBSCRIPTION)
+    response = auth_client.post(
+        "/notifications/subscribe",
+        json={"subscription": {**subscription, "expirationTime": None}},
+    )
+    db.session.refresh(user)
+    assert response.status_code == 200
+    assert json.loads(user.push_subscription) == subscription
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://169.254.169.254/latest/meta-data",
+        "https://internal.example.com/push",
+        "https://fcm.googleapis.com.evil.example/push",
+        "http://fcm.googleapis.com/fcm/send/abc",
+    ],
+)
+def test_subscribe_refuses_an_endpoint_that_is_not_a_push_service(
+    auth_client, db, user, endpoint
+):
+    subscription = {**json.loads(BROWSER_SUBSCRIPTION), "endpoint": endpoint}
+    response = auth_client.post(
+        "/notifications/subscribe", json={"subscription": subscription}
+    )
+    assert response.status_code == 400
+
+
+def test_push_never_contacts_a_saved_endpoint_that_is_not_a_push_service(
+    app, db, user, monkeypatch
+):
+    contacted = []
+    monkeypatch.setattr(
+        notification_routes, "webpush", lambda **kwargs: contacted.append(kwargs)
+    )
+    user.notifications_enabled = True
+    user.push_subscription = json.dumps(
+        {**json.loads(BROWSER_SUBSCRIPTION), "endpoint": "http://10.0.0.5/admin"}
+    )
+    db.session.commit()
+
+    assert notification_routes.send_push_notification(user, "t", "b") is False
+    assert contacted == []
