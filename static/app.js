@@ -2,11 +2,12 @@
 window.Auntie = (() => {
   const meta = (name) => document.querySelector(`meta[name="${name}"]`);
 
+  function csrfToken() {
+    return meta("csrf-token")?.content || "";
+  }
+
   function csrfHeaders() {
-    return {
-      "Content-Type": "application/json",
-      "X-CSRFToken": meta("csrf-token")?.content || "",
-    };
+    return { "Content-Type": "application/json", "X-CSRFToken": csrfToken() };
   }
 
   function urlBase64ToUint8Array(base64String) {
@@ -75,5 +76,5 @@ window.Auntie = (() => {
     if (event.target.matches("dialog[data-close-on-backdrop]")) event.target.close();
   });
 
-  return { csrfHeaders, subscribeToPush };
+  return { csrfToken, csrfHeaders, subscribeToPush };
 })();

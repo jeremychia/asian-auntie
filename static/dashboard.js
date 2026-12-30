@@ -1,10 +1,5 @@
 document.addEventListener('DOMContentLoaded', function () {
-  function csrfHeaders() {
-    return {
-      "Content-Type": "application/json",
-      "X-CSRFToken": document.querySelector('meta[name="csrf-token"]')?.content || "",
-    };
-  }
+  const { csrfHeaders } = window.Auntie;
 
   // ── Search ──────────────────────────────────────────────────────────────
   const searchInput = document.getElementById('search-input');

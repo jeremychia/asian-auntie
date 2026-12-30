@@ -252,7 +252,7 @@ const RECIPES = JSON.parse(document.getElementById('recipes-data').textContent);
     try {
       const resp = await fetch('/settings/expired-items', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+        headers: window.Auntie.csrfHeaders(),
         body: JSON.stringify({ days }),
       });
       if (resp.ok) {
@@ -298,7 +298,7 @@ const RECIPES = JSON.parse(document.getElementById('recipes-data').textContent);
       markDirty();
       fetch('/settings/cuisine-prefs', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+        headers: window.Auntie.csrfHeaders(),
         body: JSON.stringify({ cuisine_prefs: currentCuisines }),
       });
     });
@@ -353,7 +353,7 @@ const RECIPES = JSON.parse(document.getElementById('recipes-data').textContent);
   async function fetchPage(active, page, showAll) {
     const resp = await fetch('/recipes/search', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrf() },
+      headers: window.Auntie.csrfHeaders(),
       body: JSON.stringify({ ingredients: active, page, show_all: showAll, sort: currentSort, cuisines: currentCuisines, website: currentWebsite, title: currentTitle, cook_time_min: 0, cook_time_max: 120 }),
     });
     if (!resp.ok) throw new Error('search failed');
@@ -438,12 +438,6 @@ const RECIPES = JSON.parse(document.getElementById('recipes-data').textContent);
   function norm(s) { return s.toLowerCase().trim(); }
   function esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  }
-  function getCsrf() {
-    const el = document.querySelector('input[name="csrf_token"]');
-    if (el) return el.value;
-    const m = document.cookie.match(/csrf_token=([^;]+)/);
-    return m ? decodeURIComponent(m[1]) : '';
   }
 
   clearAllBtn?.addEventListener('click', () => window.clearAll());
