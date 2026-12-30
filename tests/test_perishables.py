@@ -870,3 +870,35 @@ def test_batch_check_records_each_action_and_ignores_a_move(auth_client, db, use
 def test_apply_action_refuses_an_unknown_action(item):
     with pytest.raises(ValueError):
         item.apply_action("skip", at=None)
+
+
+def test_a_zone_can_be_checked_again_after_it_is_finished(auth_client, db, user):
+    def fridge_item(name):
+        item = Item(
+            user_id=user.id,
+            name=name,
+            item_type="dairy",
+            expiry_date=date.today(),
+            location="fridge",
+        )
+        db.session.add(item)
+        db.session.commit()
+        return item
+
+    first = fridge_item("Milk")
+    auth_client.get("/audit?zone=fridge")
+    auth_client.post(
+        "/audit/commit",
+        data={"action": "checkin", "item_id": first.id, "zone": "fridge"},
+    )
+    auth_client.get("/audit?zone=fridge&done=1")
+    second = fridge_item("Yoghurt")
+
+    page = auth_client.get("/audit?zone=fridge")
+
+    with auth_client.session_transaction() as session:
+        queue = session["audit_queue"]
+    assert page.status_code == 200 and set(queue) == {first.id, second.id}
+    for each in (first, second):
+        db.session.delete(each)
+    db.session.commit()
