@@ -310,3 +310,26 @@ def test_api_delete_item_rejects_unknown_reason(client, db, access_token, api_us
     assert db.session.get(Item, item.id).removed_at is None
     db.session.delete(item)
     db.session.commit()
+
+
+def test_api_refuses_a_token_whose_account_was_deleted(client, db):
+    from app.extensions import bcrypt
+    from app.models import RefreshToken
+
+    gone = User(
+        username="api_deleted_user",
+        password_hash=bcrypt.generate_password_hash("apipass123").decode(),
+    )
+    db.session.add(gone)
+    db.session.commit()
+    token = client.post(
+        "/api/v1/auth/login",
+        json={"username": "api_deleted_user", "password": "apipass123"},
+    ).get_json()["access_token"]
+    RefreshToken.query.filter_by(user_id=gone.id).delete()
+    db.session.delete(gone)
+    db.session.commit()
+
+    # access tokens stay valid for 15 minutes after the account is gone
+    r = client.get("/api/v1/items", headers=auth_headers(token))
+    assert r.status_code == 401

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from flask import abort
 from flask_login import UserMixin
 from app.domain.items import REMOVAL_REASONS
 from app.extensions import db
@@ -126,14 +127,22 @@ class Item(db.Model):
     )
 
     @classmethod
-    def owned_or_404(cls, item_id: int, user_id: int, removed: bool = False):
-        """The user's item, in the pantry by default or already removed when removed=True."""
+    def owned(cls, item_id: int, user_id: int, removed: bool = False):
+        """The user's item, in the pantry by default or already removed when removed=True; None if neither."""
         query = cls.query.filter_by(id=item_id, user_id=user_id)
         if removed:
             query = query.filter(cls.removed_at.isnot(None))
         else:
             query = query.filter(cls.removed_at.is_(None))
-        return query.first_or_404()
+        return query.first()
+
+    @classmethod
+    def owned_or_404(cls, item_id: int, user_id: int, removed: bool = False):
+        """Item.owned, or a 404 page."""
+        item = cls.owned(item_id, user_id, removed)
+        if item is None:
+            abort(404)
+        return item
 
     @property
     def is_active(self):

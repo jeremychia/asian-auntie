@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
+    get_current_user,
     get_jwt,
     get_jwt_identity,
     jwt_required,
@@ -108,13 +109,9 @@ def refresh():
     token_record.revoked = True
     db.session.commit()
 
-    user_id = int(get_jwt_identity())
-    user = db.session.get(User, user_id)
-    if not user:
-        return jsonify({"error": "User not found."}), 401
-
+    user = get_current_user()
     access_token, new_refresh_token = _issue_tokens(user)
-    logger.info("api_token_refreshed", user_id=user_id)
+    logger.info("api_token_refreshed", user_id=user.id)
     return (
         jsonify({"access_token": access_token, "refresh_token": new_refresh_token}),
         200,
