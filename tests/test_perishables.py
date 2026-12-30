@@ -824,3 +824,49 @@ def test_barcode_lookup_trims_open_food_facts_text_to_the_column(
         "/items/barcode_lookup", json={"barcode": "12345678"}
     ).get_json()
     assert (len(found["brands"]), len(found["quantity"])) == (256, 64)
+
+
+def test_move_group_ignores_ids_that_are_not_numbers(auth_client, db, item):
+    # postgres refuses a text or object id in the query, so it must never reach it
+    r = auth_client.post(
+        "/items/move-group",
+        json={"item_ids": [item.id, {"id": 1}, "abc"], "location": "fridge"},
+    )
+    assert r.get_json() == {"ok": True, "moved": 1}
+
+
+def test_batch_check_records_each_action_and_ignores_a_move(auth_client, db, user):
+    def pantry_item(name):
+        return Item(
+            user_id=user.id, name=name, item_type="sauce", expiry_date=date.today()
+        )
+
+    kept, used, tossed, moved = items = [
+        pantry_item(name) for name in ("Kept", "Used", "Tossed", "Moved")
+    ]
+    db.session.add_all(items)
+    db.session.commit()
+
+    auth_client.post(
+        "/audit/batch-commit",
+        data={
+            f"action_{kept.id}": "checkin",
+            f"action_{used.id}": "used",
+            f"action_{tossed.id}": "discard",
+            f"action_{moved.id}": "relocate",
+        },
+    )
+
+    for each in items:
+        db.session.refresh(each)
+    assert kept.last_checked_at is not None and kept.removed_at is None
+    assert (used.removal_reason, tossed.removal_reason) == ("used", "discarded")
+    assert (moved.removed_at, moved.last_checked_at) == (None, None)
+    for each in items:
+        db.session.delete(each)
+    db.session.commit()
+
+
+def test_apply_action_refuses_an_unknown_action(item):
+    with pytest.raises(ValueError):
+        item.apply_action("skip", at=None)

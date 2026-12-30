@@ -6,7 +6,14 @@ from flask_login import current_user, login_required, logout_user
 
 from app.domain.locations import DEFAULT_LOCATIONS, user_locations
 from app.extensions import db
-from app.models import Item, ItemPhoto, RecipeEngagement, RefreshToken, User
+from app.models import (
+    ITEM_TEXT_LIMITS,
+    Item,
+    ItemPhoto,
+    RecipeEngagement,
+    RefreshToken,
+    User,
+)
 from app.recipes.catalogue import ALL_CUISINES, CUISINE_COUNTS
 from app.settings import settings_bp
 from app.storage import delete_photo_file
@@ -82,7 +89,11 @@ def save_locations():
     locs = data.get("locations", [])
     if not isinstance(locs, list):
         return jsonify({"error": "invalid"}), 400
-    cleaned = [str(loc).strip()[:32] for loc in locs if str(loc).strip()][:20]
+    cleaned = [
+        str(loc).strip()[: ITEM_TEXT_LIMITS["location"]]
+        for loc in locs
+        if str(loc).strip()
+    ][:20]
     if not cleaned:
         current_user.custom_locations = None
     else:
