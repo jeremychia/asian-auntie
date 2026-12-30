@@ -3,7 +3,10 @@ from collections import defaultdict
 
 from pantry_core.matching import normalize_ingredient
 from pantry_core.items import PANTRY_ITEMS
+from app.logging_config import get_logger
 from app.recipes.data import RECIPES
+
+logger = get_logger(__name__)
 
 
 def parse_cook_time(cook_time_str: str) -> int | None:
@@ -295,3 +298,81 @@ def score_recipe(
         "matched": matched,
         "missing": missing,
     }
+
+
+def _without_scores(recipe: dict, list_missing: bool) -> dict:
+    ingredients = recipe.get("normalized_ingredients") or recipe.get("ingredients", [])
+    return {
+        **recipe,
+        "match_pct": 0,
+        "matched_count": 0,
+        "total_count": len(ingredients),
+        "matched": [],
+        "missing": ingredients if list_missing else [],
+    }
+
+
+def _recipes_passing_filters(
+    candidates, title, cuisines, website, cook_time_min, cook_time_max
+):
+    """Each candidate recipe whose title, cuisine, site and cook time pass the filters."""
+    for idx in candidates:
+        recipe = RECIPES[idx]
+        if title and title not in recipe.get("name", "").lower():
+            continue
+        if cuisines and recipe.get("cuisine", "") not in cuisines:
+            continue
+        if website and recipe.get("source", "") != website:
+            continue
+        minutes = parse_cook_time(recipe.get("cook_time", ""))
+        if minutes is not None and not cook_time_min <= minutes <= cook_time_max:
+            continue
+        yield idx, recipe
+
+
+def find_recipes(
+    ingredients: list[str],
+    title: str = "",
+    cuisines: list[str] = (),
+    website: str = "",
+    cook_time_min: int = 0,
+    cook_time_max: int = 120,
+) -> list[dict]:
+    """Recipes passing every filter, scored against the ingredients.
+
+    A recipe must share an ingredient, unless the user searched its title:
+    then it is listed at 0% so they can see it exists.
+    """
+    if not ingredients and not title:
+        return []
+    # a title search reads the whole catalogue; an ingredient search reads the index
+    candidates = range(len(RECIPES)) if title else candidate_recipe_indices(ingredients)
+    results = []
+    for idx, recipe in _recipes_passing_filters(
+        candidates, title, cuisines, website, cook_time_min, cook_time_max
+    ):
+        scored = score_recipe(recipe, idx, ingredients) if ingredients else None
+        if scored:
+            results.append(scored)
+        elif title:
+            results.append(_without_scores(recipe, list_missing=bool(ingredients)))
+    return results
+
+
+SORT_KEYS = {
+    "match": lambda r: (-r["match_pct"], r["total_count"]),
+    "quick": lambda r: (
+        parse_cook_time(r.get("cook_time", "")) or 999,
+        -r["match_pct"],
+    ),
+    "simple": lambda r: (r["total_count"], -r["match_pct"]),
+}
+
+
+def sort_recipes(results: list[dict], sort: str) -> list[dict]:
+    """Order results by a SORT_KEYS name; a "_rev" suffix reverses it, an unknown name means "match"."""
+    name = sort.replace("_rev", "")
+    if name not in SORT_KEYS:
+        logger.warning("recipe_search_unknown_sort", sort=sort)
+        name = "match"
+    return sorted(results, key=SORT_KEYS[name], reverse=sort.endswith("_rev"))
