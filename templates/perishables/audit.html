@@ -196,6 +196,7 @@
   line-height: 1.4; margin: 0 0 var(--s-3);
 }
 .dqa-card__meta-sep { opacity: 0.4; }
+.dqa-card__expired { color: var(--urgent); font-weight: 700; }
 .dqa-stale {
   font-size: var(--t-md); font-weight: 600; color: var(--brand);
   line-height: 1.4; margin: 0 0 var(--s-4);
@@ -551,11 +552,12 @@
   {% set ghost = item.ghost_level %}
   {% set card_cls  = 'dqa-card--red' if ghost == 'red' else ('dqa-card--amber' if ghost == 'amber' else '') %}
   {% set pill_cls  = 'dqa-card__pill--red' if ghost == 'red' else ('dqa-card__pill--amber' if ghost == 'amber' else 'dqa-card__pill--info') %}
-  {% set pill_lbl  = 'Likely forgotten' if ghost == 'red' else ('On the radar' if ghost == 'amber' else ('Needs a home' if not item.location else 'Unsorted item')) %}
-  {% set freq      = item.usage_frequency or 'medium' %}
-  {% set freq_word = {'high': 'often', 'medium': 'sometimes', 'low': 'rarely'}[freq] %}
+  {% set pill_lbl  = 'Likely forgotten' if ghost == 'red' else ('On the radar' if ghost == 'amber' else ('Needs a home' if not item.location else 'Quick check')) %}
+  {% set freq_word = {'high': 'often', 'medium': 'sometimes', 'low': 'rarely'}.get(item.usage_frequency) %}
   {% set staleness = item.staleness_days %}
-  {% if staleness < 21 %}
+  {% if staleness == 0 %}
+    {% set stale_str = 'Last seen today' %}
+  {% elif staleness < 21 %}
     {% set stale_str = 'Last seen ' ~ staleness ~ ' day' ~ ('' if staleness == 1 else 's') ~ ' ago' %}
   {% elif staleness < 63 %}
     {% set stale_str = 'Last seen about ' ~ ((staleness / 7) | round | int) ~ ' weeks ago' %}
@@ -608,12 +610,16 @@
         {% endif %}
         {% if item.expiry_date %}
           <span class="dqa-card__meta-sep">·</span>
+          {% if item.expiry_date < today %}
+          <span class="dqa-card__expired">Expired {{ item.expiry_date.strftime('%-d %b %Y') }}</span>
+          {% else %}
           <span>Expires {{ item.expiry_date.strftime('%-d %b %Y') }}</span>
+          {% endif %}
         {% endif %}
       </p>
 
       <p class="dqa-stale">
-        <b>{{ stale_str }}</b> — and you said you use this <b>{{ freq_word }}</b>.
+        <b>{{ stale_str }}</b>{% if freq_word %} — and you said you use this <b>{{ freq_word }}</b>{% endif %}.
       </p>
 
       <div class="dqa-verbs">
