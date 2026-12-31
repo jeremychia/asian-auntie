@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 from flask import Blueprint, render_template, request, jsonify
 from flask_login import login_required, current_user
@@ -63,7 +63,7 @@ def _ingredient_names(pantry_items):
 
 def _get_pantry_items(user, include_expired_days=None):
     """Get pantry items, optionally including expired items within N days."""
-    today = date.today()
+    today = user.today()
     query = (
         Item.query.filter_by(user_id=user.id)
         .filter(Item.removed_at.is_(None))

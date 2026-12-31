@@ -1,6 +1,7 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from flask import abort
 from flask_login import UserMixin
+from app.domain.dates import local_today
 from app.domain.items import PANTRY_ACTIONS, REMOVAL_REASONS, STALE_AFTER_DAYS
 from app.extensions import db
 from pantry_core.matching import normalize_ingredient
@@ -43,10 +44,16 @@ class User(UserMixin, db.Model):
     # Storage locations for this user — JSON list of strings; null = use app defaults
     custom_locations = db.Column(db.Text, nullable=True)
 
+    # IANA name sent by the browser, e.g. "Asia/Singapore"; null until the first page visit
+    time_zone = db.Column(db.String(64), nullable=True)
+
     items = db.relationship("Item", back_populates="user", lazy="dynamic")
     refresh_tokens = db.relationship(
         "RefreshToken", back_populates="user", lazy="dynamic"
     )
+
+    def today(self) -> date:
+        return local_today(self.time_zone)
 
     def __repr__(self):
         return f"<User {self.username}>"

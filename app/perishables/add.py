@@ -2,7 +2,7 @@
 
 import json
 import re
-from datetime import date, timedelta
+from datetime import timedelta
 from flask import (
     render_template,
     redirect,
@@ -178,12 +178,12 @@ def _photo_step():
             form.expiry_date.data = recognition.printed_expiry_date
             expiry_source = "printed"
         elif recognition.shelf_life_days:
-            form.expiry_date.data = date.today() + timedelta(
+            form.expiry_date.data = current_user.today() + timedelta(
                 days=recognition.shelf_life_days
             )
             expiry_source = "estimated"
         else:
-            form.expiry_date.data = date.today() + timedelta(
+            form.expiry_date.data = current_user.today() + timedelta(
                 days=SHELF_LIFE_DAYS.get(recognition.item_type, 90)
             )
             expiry_source = "estimated"
@@ -228,7 +228,7 @@ def _barcode_confirm_step():
     form = AddItemForm()
     form.name.data = name
     form.item_type.data = item_type
-    form.expiry_date.data = date.today() + timedelta(days=shelf_life_days)
+    form.expiry_date.data = current_user.today() + timedelta(days=shelf_life_days)
     form.photo_paths_json.data = json.dumps(photo_data)
     form.confidence_score.data = "0.75"
     form.cache_hit.data = "0"
