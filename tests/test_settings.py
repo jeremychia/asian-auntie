@@ -40,6 +40,13 @@ def test_log_out_lives_in_settings_not_in_the_tab_bar(auth_client):
     assert 'action="/logout"' in auth_client.get("/settings").get_data(as_text=True)
 
 
+def test_the_coffee_link_is_the_last_section_in_settings(auth_client):
+    page = auth_client.get("/settings").get_data(as_text=True)
+    sections = page.split('<section class="settings-section')[1:]
+    assert "buymeacoffee.com" in sections[-1]
+    assert not any("buymeacoffee.com" in section for section in sections[:-1])
+
+
 DELETED_WITH_THE_ACCOUNT = {
     "items",
     "item_photos",
