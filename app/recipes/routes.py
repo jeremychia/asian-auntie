@@ -174,8 +174,10 @@ def detail(recipe_id: str):
         return "Recipe not found", 404
 
     recipe = RECIPES[recipe_idx]
-    pantry_items = _get_pantry_items(current_user)
-    user_ingredients = _ingredient_names(pantry_items)
+    # score against the ingredients the search card used, so both pages agree
+    user_ingredients = [
+        name.strip() for name in request.args.getlist("with") if name.strip()
+    ][:50] or _ingredient_names(_get_pantry_items(current_user))
     scored_recipe = score_recipe(recipe, recipe_idx, user_ingredients)
 
     if not scored_recipe:

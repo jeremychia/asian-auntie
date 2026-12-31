@@ -410,7 +410,9 @@ const RECIPES = JSON.parse(document.getElementById('recipes-data').textContent);
       : '';
 
     const card = document.createElement('a');
-    card.href = `/recipes/${encodeURIComponent(r.id)}`;
+    const searched = new URLSearchParams();
+    ingredients.filter(i => i.active).forEach(i => searched.append('with', i.label));
+    card.href = `/recipes/${encodeURIComponent(r.id)}?${searched}`;
     card.className = SKIPPED.has(r.id) ? 'rcard rcard--skipped' : 'rcard';
     card.addEventListener('click', saveState);
     card.setAttribute('aria-label', `${esc(r.name)}, ${pct}% match`);
