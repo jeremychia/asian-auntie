@@ -129,7 +129,7 @@
   {# ── Quantity selector for the soonest batch ───────────────────── #}
   <form method="post" action="{{ url_for('perishables.update_quantity_state', item_id=hero.id) }}" style="margin-bottom:var(--s-3)">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-    <input type="hidden" name="next" value="{{ request.path }}"/>
+    <input type="hidden" name="next" value="{{ url_for('perishables.group_detail', group_key=group_key) }}"/>
     <div class="id-qty-chips">
       {% for val, label in [('full','Full'),('three_quarters','¾ left'),('half','Half'),('nearly_gone','Nearly gone')] %}
       <button type="submit" name="quantity_state" value="{{ val }}"
@@ -286,7 +286,7 @@
     <form method="post" action="{{ url_for('perishables.update_quantity_state', item_id=batch.id) }}"
           style="display:flex;flex-direction:column;gap:6px">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-      <input type="hidden" name="next" value="{{ request.path }}"/>
+      <input type="hidden" name="next" value="{{ url_for('perishables.group_detail', group_key=group_key) }}"/>
       {% for val, label in [('full','Full'),('three_quarters','¾ left'),('half','Half left'),('nearly_gone','Nearly gone')] %}
       <button type="submit" name="quantity_state" value="{{ val }}"
               class="quantity-btn{% if batch.quantity_state == val %} quantity-btn--active{% endif %}"
