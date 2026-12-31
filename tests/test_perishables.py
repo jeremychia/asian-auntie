@@ -324,6 +324,18 @@ def test_remove_expired_items(auth_client, db, user):
     db.session.commit()
 
 
+def test_pantry_tab_is_lit_in_the_pantry_but_not_on_the_add_page(auth_client):
+    def pantry_tab(path):
+        page = auth_client.get(path).get_data(as_text=True)
+        tab_start = page.index('class="tabbar"')
+        return page[
+            page.index("<a", tab_start) : page.index('aria-label="Pantry"', tab_start)
+        ]
+
+    assert "tab--active" in pantry_tab("/dashboard")
+    assert "tab--active" not in pantry_tab("/items/add?skip=1")
+
+
 def test_audit_page_loads(auth_client):
     r = auth_client.get("/audit")
     assert r.status_code == 200

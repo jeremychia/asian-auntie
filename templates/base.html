@@ -81,7 +81,7 @@
     {# Mobile bottom tab bar #}
     <nav class="tabbar" aria-label="Primary navigation">
       <a href="{{ url_for('perishables.dashboard') }}"
-         class="tab{% if request.path == '/' or request.path.startswith('/pantry') or (request.path == '/dashboard' or request.endpoint and request.endpoint.startswith('perishables')) %} tab--active{% endif %}"
+         class="tab{% if request.blueprint in ('perishables', 'photos') and request.endpoint != 'perishables.add_item' %} tab--active{% endif %}"
          aria-label="Pantry">
         <svg><use href="#nav-i-pantry"/></svg>
         <span class="tab-label">Pantry</span>
