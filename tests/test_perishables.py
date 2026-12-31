@@ -1002,3 +1002,30 @@ def test_group_page_lists_the_items_its_dashboard_card_counts(auth_client, db, u
     for each in items:
         db.session.delete(each)
     db.session.commit()
+
+
+def test_an_id_with_a_superscript_digit_is_ignored_not_an_error(auth_client):
+    # "²".isdigit() is true, yet int("²") fails
+    bulk = auth_client.post(
+        "/items/bulk-action", data={"action": "used", "item_ids": ["²"]}
+    )
+    batch = auth_client.post("/audit/batch-commit", data={"action_²": "used"})
+    assert (bulk.status_code, batch.status_code) == (400, 200)
+
+
+def test_confirm_keeps_one_letter_of_an_eco_score_grade(auth_client, db, user):
+    # the column holds one letter, which postgres enforces
+    auth_client.post(
+        "/items/add",
+        data={
+            "step": "confirm",
+            "name": "Eco Kecap",
+            "item_type": "sauce",
+            "expiry_date": future_date(30),
+            "off_ecoscore_grade": "not-applicable",
+        },
+    )
+    created = Item.query.filter_by(user_id=user.id, name="Eco Kecap").one()
+    assert created.off_ecoscore_grade == "n"
+    db.session.delete(created)
+    db.session.commit()

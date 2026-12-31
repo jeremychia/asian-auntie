@@ -203,7 +203,7 @@ def update_location(item_id):
 
 def _pantry_items_by_id(raw_ids) -> list[Item]:
     """The user's items still in the pantry among the given ids; anything not an id is ignored."""
-    item_ids = [int(raw) for raw in raw_ids if str(raw).strip().isdigit()]
+    item_ids = [int(raw) for raw in raw_ids if str(raw).strip().isdecimal()]
     if not item_ids:
         return []
     return Item.query.filter(
