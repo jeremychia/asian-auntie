@@ -3564,3 +3564,11 @@ nav.container {
 }
 
 /* moved to dashboard.css */
+
+/* pico draws role="group" as one joined bar; these groups are separate chips */
+.add-chips[role="group"] > .add-chip,
+.location-pills[role="group"] > .location-pill {
+  flex: 0 0 auto;
+  margin: 0;
+  border-radius: var(--r-full);
+}

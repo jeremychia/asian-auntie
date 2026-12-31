@@ -390,8 +390,8 @@
 
 /* Chip selectors (type / location) */
 .add-chips {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s-2);
 }
 .add-chip {
@@ -400,7 +400,7 @@
   justify-content: center;
   gap: 6px;
   height: 36px;
-  padding: 0 var(--s-2);
+  padding: 0 var(--s-3);
   border-radius: var(--r-full);
   background: #fff;
   color: var(--brand);
