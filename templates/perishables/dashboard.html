@@ -93,7 +93,11 @@
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
     <span class="expiry-banner__label">{{ expired_groups | length }} expired</span>
     <span role="button" tabindex="0" class="expiry-banner__filter" id="expiry-filter-btn" aria-pressed="false">Show expired only</span>
-    <a href="{{ url_for('perishables.audit') }}" class="expiry-banner__cta">Audit</a>
+    <form method="post" action="{{ url_for('perishables.remove_expired') }}" class="expiry-banner__form"
+          data-confirm="Remove every expired item from your pantry?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="expiry-banner__cta">Clear expired</button>
+    </form>
     <span role="button" tabindex="0" class="expiry-banner__close" id="expiry-banner-close" aria-label="Dismiss">×</span>
   </div>
   {% endif %}
@@ -101,7 +105,8 @@
   {% if all_expired %}
   <div class="warning-banner">
     <p class="warning-banner__text">Everything here has expired.</p>
-    <form method="post" action="{{ url_for('perishables.remove_expired') }}" style="margin:0">
+    <form method="post" action="{{ url_for('perishables.remove_expired') }}" style="margin:0"
+          data-confirm="Remove every expired item from your pantry?">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <button type="submit" class="btn btn-danger btn-sm">Remove all expired</button>
     </form>
