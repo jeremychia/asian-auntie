@@ -1029,3 +1029,32 @@ def test_confirm_keeps_one_letter_of_an_eco_score_grade(auth_client, db, user):
     assert created.off_ecoscore_grade == "n"
     db.session.delete(created)
     db.session.commit()
+
+
+@pytest.mark.parametrize(
+    "name, sent_ingredient, expected",
+    [
+        # the page sends the current ingredient back; a new name is matched again
+        ("Fish Sauce", "Light soy sauce", "Fish sauce"),
+        # an emptied ingredient field is matched again from the name
+        ("Soy Sauce", "", None),
+        # an ingredient the user changed is kept
+        ("Soy Sauce", "Dark soy sauce", "Dark soy sauce"),
+    ],
+)
+def test_edit_page_ingredient_follows_the_name_unless_the_user_picks_one(
+    auth_client, db, item, name, sent_ingredient, expected
+):
+    from pantry_core.matching import normalize_ingredient
+
+    auth_client.post(
+        f"/items/{item.id}/edit",
+        data={
+            "name": name,
+            "standard_name": sent_ingredient,
+            "expiry_date": future_date(30),
+            "item_type": "sauce",
+        },
+    )
+    db.session.refresh(item)
+    assert item.standard_name == (expected or normalize_ingredient(name))
