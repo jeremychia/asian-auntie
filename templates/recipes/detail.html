@@ -86,11 +86,11 @@
 
     {% if recipe.source_url %}
     <a
-      href="#"
+      href="{{ recipe.source_url }}"
+      target="_blank"
+      rel="noopener"
       class="btn btn-primary btn-full recipe-detail__cta"
       id="recipe-link"
-      data-url="{{ recipe.source_url }}"
-      data-recipe-id="{{ recipe.id }}"
     >View full recipe on {{ recipe.source }} ↗</a>
     {% else %}
     <p class="source-unavailable">Source currently unavailable — ingredient list shown above.</p>

@@ -1,8 +1,10 @@
 """Tests for recipes routes and search logic."""
 
+import re
 from datetime import date, timedelta
 
 import pytest
+from markupsafe import escape
 
 from app.models import Item
 from app.recipes.search import score_recipe, parse_cook_time, candidate_recipe_indices
@@ -499,3 +501,10 @@ def test_recipe_page_scores_the_ingredients_the_search_used(auth_client):
         f"/recipes/{card['id']}", query_string=[("with", name) for name in searched]
     ).get_data(as_text=True)
     assert f"{card['match_pct']}%" in page
+
+
+def test_full_recipe_link_opens_the_source_without_waiting_on_a_script(auth_client):
+    recipe = next(recipe for recipe in RECIPES if recipe.get("source_url"))
+    page = auth_client.get(f"/recipes/{recipe['id']}").get_data(as_text=True)
+    link = f'href="{re.escape(str(escape(recipe["source_url"])))}"\\s+target="_blank"'
+    assert re.search(link, page)
