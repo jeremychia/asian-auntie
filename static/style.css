@@ -2,6 +2,8 @@
    Design tokens
 ═══════════════════════════════════════════════════ */
 :root {
+  /* the phone tab bar; anything pinned to the bottom of a phone screen sits above it */
+  --tabbar-height: 64px;
   /* Brand — crimson violet (#700143) */
   --brand: #700143;
   --brand-dark: #56022f;
@@ -239,12 +241,12 @@ nav.container {
     border-top: 1px solid var(--brand-faint);
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    height: 64px;
+    height: var(--tabbar-height);
     padding-bottom: env(safe-area-inset-bottom, 0);
     z-index: 100;
   }
   body {
-    padding-bottom: 64px;
+    padding-bottom: var(--tabbar-height);
   }
 }
 .tab {

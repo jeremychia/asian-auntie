@@ -513,6 +513,12 @@
   align-items: center;
 }
 
+@media (max-width: 599px) {
+  .add-actions {
+    bottom: var(--tabbar-height);
+  }
+}
+
 /* Page title block */
 .add-title {
   font-size: var(--t-xl);
