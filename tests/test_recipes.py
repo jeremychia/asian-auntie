@@ -483,3 +483,19 @@ def test_every_recipe_has_its_own_id_and_an_https_link():
         if r.get("source_url") and urlparse(r["source_url"]).scheme != "https"
     ]
     assert (repeated, not_https) == ([], [])
+
+
+def test_recipe_page_scores_the_ingredients_the_search_used(auth_client):
+    # the pantry here is empty; the search card was scored from the typed ingredients
+    searched = ["Coconut milk", "Lemongrass", "Fish sauce"]
+    card = next(
+        recipe
+        for recipe in auth_client.post(
+            "/recipes/search", json={"ingredients": searched, "show_all": True}
+        ).get_json()["results"]
+        if recipe["match_pct"] not in (0, 100)
+    )
+    page = auth_client.get(
+        f"/recipes/{card['id']}", query_string=[("with", name) for name in searched]
+    ).get_data(as_text=True)
+    assert f"{card['match_pct']}%" in page
