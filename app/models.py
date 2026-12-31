@@ -161,9 +161,15 @@ class Item(db.Model):
     def set_name(self, name: str, standard_name: str | None = None) -> None:
         """Recipe matching reads standard_name, so it follows the name unless the user picked one."""
         name = name.strip()
-        if standard_name and standard_name.strip():
-            self.standard_name = standard_name.strip()
-        elif name != self.name or self.standard_name is None:
+        picked = (standard_name or "").strip()
+        # the edit page sends the current ingredient back, which on a rename is not a pick
+        sent_back_unchanged = picked == self.standard_name and name != self.name
+        if picked and not sent_back_unchanged:
+            self.standard_name = picked
+        # an empty standard_name was cleared by the user; None was not sent at all
+        elif (
+            standard_name is not None or name != self.name or self.standard_name is None
+        ):
             self.standard_name = normalize_ingredient(name)
         self.name = name
 
