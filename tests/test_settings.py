@@ -33,6 +33,13 @@ def test_settings_pages_load(auth_client):
         assert auth_client.get(path).status_code == 200, path
 
 
+def test_log_out_lives_in_settings_not_in_the_tab_bar(auth_client):
+    dashboard = auth_client.get("/dashboard").get_data(as_text=True)
+    tabbar = dashboard[dashboard.index('class="tabbar"') :]
+    assert "/logout" not in tabbar[: tabbar.index("</nav>")]
+    assert 'action="/logout"' in auth_client.get("/settings").get_data(as_text=True)
+
+
 DELETED_WITH_THE_ACCOUNT = {
     "items",
     "item_photos",

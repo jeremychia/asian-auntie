@@ -148,6 +148,15 @@
     </div>
   </section>
 
+  <section class="settings-section">
+    <h2 class="settings-section__title">Log out</h2>
+    <p class="settings-section__desc">Your pantry stays saved for next time.</p>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-secondary">Log out</button>
+    </form>
+  </section>
+
   <section class="settings-section settings-section--danger">
     <h2 class="settings-section__title">Delete account</h2>
     <p class="settings-section__desc">
