@@ -274,6 +274,12 @@ def _ing_matches(
     return False
 
 
+def shown_cook_time(recipe: dict) -> str | None:
+    """The cook time to print; recipes the pipeline could not time are stored as "unknown"."""
+    cook_time = recipe.get("cook_time")
+    return None if cook_time == "unknown" else cook_time
+
+
 def score_recipe(
     recipe: dict, recipe_idx: int, user_ingredients: list[str]
 ) -> dict | None:
@@ -293,6 +299,7 @@ def score_recipe(
     pct = round(len(matched) / total * 100)
     return {
         **recipe,
+        "cook_time": shown_cook_time(recipe),
         "match_pct": pct,
         "matched_count": len(matched),
         "total_count": total,
@@ -305,6 +312,7 @@ def _without_scores(recipe: dict, list_missing: bool) -> dict:
     ingredients = recipe.get("normalized_ingredients") or recipe.get("ingredients", [])
     return {
         **recipe,
+        "cook_time": shown_cook_time(recipe),
         "match_pct": 0,
         "matched_count": 0,
         "total_count": len(ingredients),
