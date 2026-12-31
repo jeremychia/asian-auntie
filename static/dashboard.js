@@ -69,6 +69,13 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+  // removing expired items has no undo, so ask first
+  document.querySelectorAll('form[data-confirm]').forEach(form => {
+    form.addEventListener('submit', e => {
+      if (!window.confirm(form.dataset.confirm)) e.preventDefault();
+    });
+  });
+
   // ── Expiry banner: filter toggle + close ────────────────────────────────
   const expiryBanner = document.getElementById('expiry-banner');
   const filterBtn = document.getElementById('expiry-filter-btn');

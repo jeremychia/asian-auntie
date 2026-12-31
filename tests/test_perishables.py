@@ -302,6 +302,27 @@ def test_update_item_name_and_expiry(auth_client, db, item):
     assert item.name == "Dark Soy Sauce"
 
 
+def test_expired_banner_offers_to_clear_them_not_the_pantry_check(
+    auth_client, db, user, item
+):
+    db.session.add(
+        Item(
+            user_id=user.id,
+            name="Old Sauce",
+            item_type="sauce",
+            expiry_date=date.today() - timedelta(days=5),
+        )
+    )
+    db.session.commit()
+
+    page = auth_client.get("/dashboard").get_data(as_text=True)
+    banner = page[page.index('id="expiry-banner"') :]
+    banner = banner[: banner.index("</div>")]
+    assert 'action="/items/remove-expired"' in banner
+    assert "data-confirm=" in banner
+    assert "/audit" not in banner
+
+
 def test_remove_expired_items(auth_client, db, user):
     expired = Item(
         user_id=user.id,

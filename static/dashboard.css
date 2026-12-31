@@ -500,8 +500,21 @@ body.body--kanban main {
   border-color: var(--urgent);
   font-weight: 700;
 }
+.expiry-banner__form {
+  display: contents;
+}
+/* pico makes every submit button full width */
+.expiry-banner__form > button.expiry-banner__cta {
+  width: auto;
+}
 .expiry-banner__cta {
   flex-shrink: 0;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-family: inherit;
+  cursor: pointer;
   font-weight: 600;
   color: var(--urgent);
   text-decoration: none;
@@ -804,6 +817,11 @@ body.body--kanban main {
 @media (max-width: 768px) {
   .content--kanban .page-header {
     padding: var(--s-3) var(--s-4);
+  }
+  /* full width minus the side margins */
+  .content--kanban .audit-banner,
+  .expiry-banner {
+    width: auto;
   }
   .content--kanban .audit-banner {
     margin: 0 var(--s-4) var(--s-3);
