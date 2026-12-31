@@ -66,7 +66,7 @@ flows:
       - Expiry date (required, ISO format)
       - Source: "barcode", "photo", or "manual" (tracked for quality monitoring)
       - Photos (optional, JPEG; at least barcode and appearance distinguished by type tag)
-      - Item type (auto-detected: sauce, oil, spice, condiment, produce, dried, tofu, seafood, dairy, other, unknown)
+      - Item type (auto-detected: sauce, oil, spice, condiment, produce, dried, tofu, seafood, dairy, other; other when nothing fits)
       - Recognition confidence score (for debugging/quality monitoring)
       - Timestamp added
       - Cache hit flag

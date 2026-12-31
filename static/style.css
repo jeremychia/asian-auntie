@@ -1125,10 +1125,6 @@ nav.container {
   --card-bg: #f1f5f9;
   --card-text: #475569;
 }
-.item-card--type-unknown {
-  --card-bg: #f1f5f9;
-  --card-text: #475569;
-}
 
 [class*="item-card--type-"] {
   background: var(--card-bg, var(--surface));

@@ -25,7 +25,7 @@ class ItemCreateSchema(Schema):
         required=True, validate=validate.Length(min=1, max=ITEM_TEXT_LIMITS["name"])
     )
     expiry_date = fields.Date(required=True)
-    item_type = fields.Str(load_default="unknown")
+    item_type = fields.Str(load_default="other")
 
     @validates("item_type")
     def validate_item_type(self, value):

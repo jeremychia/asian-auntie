@@ -40,7 +40,7 @@ def test_result_replaces_unusable_values_with_not_known():
         },
         cache_hit=False,
     )
-    assert (result.name, result.item_type, result.confidence) == (None, "unknown", 0.0)
+    assert (result.name, result.item_type, result.confidence) == (None, "other", 0.0)
     assert (result.shelf_life_days, result.printed_expiry_date) == (None, None)
 
 

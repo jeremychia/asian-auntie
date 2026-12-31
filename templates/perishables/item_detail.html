@@ -161,7 +161,6 @@
       <span class="id-row__label">Type</span>
       <span class="id-row__value">
         <select form="edit-form" name="item_type" class="inline-edit__select">
-          <option value="unknown" {% if item.item_type == "unknown" %}selected{% endif %}>Unknown</option>
           <option value="sauce"   {% if item.item_type == "sauce"   %}selected{% endif %}>Sauce</option>
           <option value="oil"     {% if item.item_type == "oil"     %}selected{% endif %}>Oil</option>
           <option value="spice"   {% if item.item_type == "spice"   %}selected{% endif %}>Spice</option>

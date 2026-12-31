@@ -237,7 +237,7 @@ class ItemFieldsForm(FlaskForm):
             )
         ],
     )
-    item_type = SelectField("Type", choices=ITEM_TYPES, default="unknown")
+    item_type = SelectField("Type", choices=ITEM_TYPES, default="other")
     location = StringField(
         "Location",
         filters=[_strip],

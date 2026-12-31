@@ -72,7 +72,7 @@ def _result_from_json(data: dict, cache_hit: bool) -> RecognitionResult:
 
     item_type = data.get("item_type")
     if item_type not in ITEM_TYPE_VALUES:
-        item_type = "unknown"
+        item_type = "other"
 
     try:
         confidence = min(max(float(data.get("confidence") or 0.0), 0.0), 1.0)
@@ -105,7 +105,7 @@ def _result_from_json(data: dict, cache_hit: bool) -> RecognitionResult:
 def _stub_result() -> RecognitionResult:
     return RecognitionResult(
         name=None,
-        item_type="unknown",
+        item_type="other",
         confidence=0.0,
         shelf_life_days=None,
         printed_expiry_date=None,

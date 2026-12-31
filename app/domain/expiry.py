@@ -23,5 +23,4 @@ SHELF_LIFE_DAYS = {
     "dried": 180,
     "spice": 180,
     "other": 90,
-    "unknown": 90,
 }

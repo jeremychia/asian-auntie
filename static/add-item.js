@@ -445,7 +445,7 @@ function applyDateDefault() {
   const typeEl = document.getElementById('item_type');
   const dateEl = document.getElementById('expiry_date');
   if (!typeEl || !dateEl || (dateEl.value && dateEl.value !== defaultExpiry)) return;
-  const days = PAGE_DATA.shelf_life_days[typeEl.value] ?? PAGE_DATA.shelf_life_days.unknown;
+  const days = PAGE_DATA.shelf_life_days[typeEl.value] ?? PAGE_DATA.shelf_life_days.other;
   const d = new Date();
   d.setDate(d.getDate() + days);
   dateEl.value = defaultExpiry = localDateString(d);
