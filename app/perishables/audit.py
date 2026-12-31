@@ -114,6 +114,7 @@ def audit():
             view="session",
             zone=zone,
             item=item,
+            today=current_user.today(),
             progress=progress,
             user_locations=user_locations(current_user),
         )

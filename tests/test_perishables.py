@@ -836,6 +836,26 @@ def test_photo_step_fills_the_confirm_card_from_recognition(
     assert (b'value="Fish sauce"' in r.data) == (name is not None)
 
 
+def test_pantry_check_card_says_only_what_is_true(auth_client, db, user):
+    db.session.add(
+        Item(
+            user_id=user.id,
+            name="Old Sauce",
+            item_type="sauce",
+            location="cupboard",
+            expiry_date=date.today() - timedelta(days=3),
+        )
+    )
+    db.session.commit()
+
+    page = auth_client.get("/audit?zone=cupboard").get_data(as_text=True)
+    assert "Expired " in page
+    assert "Last seen today" in page
+    # the user never said how often they use it, and it has a place
+    assert "you said" not in page
+    assert "Unsorted item" not in page
+
+
 def test_audit_counts_a_single_item_in_the_singular(auth_client, item):
     page = auth_client.get("/audit").get_data(as_text=True)
     assert "See all 1 item at once" in page
