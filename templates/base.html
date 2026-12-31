@@ -36,7 +36,8 @@
     <title>{% block title %}Asian Auntie{% endblock %}</title>
   </head>
   <body class="{% block body_class %}{% endblock %}">
-    {% if current_user.is_authenticated %}
+    {# the menus would let a new user leave before the consent step #}
+    {% if current_user.is_authenticated and current_user.onboarding_done %}
     {# SVG sprite for nav icons #}
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <defs>

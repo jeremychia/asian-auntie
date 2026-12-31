@@ -10,6 +10,9 @@ from app.logging_config import configure_logging, get_logger
 
 logger = get_logger(__name__)
 
+# settings stays open so a user can still delete an account they never finished setting up
+PAGES_AFTER_ONBOARDING = {"perishables", "recipes", "photos"}
+
 
 def create_app():
     configure_logging()
@@ -94,6 +97,19 @@ def create_app():
             method=request.method,
             path=request.path,
         )
+
+    # the app's pages need the consent given on the last onboarding step
+    @app.before_request
+    def finish_onboarding_first():
+        from flask import redirect, url_for
+
+        if (
+            request.method == "GET"
+            and request.blueprint in PAGES_AFTER_ONBOARDING
+            and current_user.is_authenticated
+            and not current_user.onboarding_done
+        ):
+            return redirect(url_for("onboarding.index"))
 
     @app.after_request
     def after_request(response):
