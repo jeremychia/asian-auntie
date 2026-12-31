@@ -288,6 +288,9 @@ def patched_recipes(monkeypatch):
 
     search_mod._RECIPE_INGREDIENTS.pop()
     del search_mod._RECIPE_ID_TO_IDX[_HAKKA_RECIPE["id"]]
+    # a later search would otherwise reach this recipe's index in RECIPES, which has no such entry
+    for recipe_indices in search_mod._INGREDIENT_INDEX.values():
+        recipe_indices.discard(idx)
 
 
 def test_score_recipe_normalized_partial_match(patched_recipes):
@@ -523,3 +526,17 @@ def test_full_recipe_link_opens_the_source_without_waiting_on_a_script(auth_clie
     page = auth_client.get(f"/recipes/{recipe['id']}").get_data(as_text=True)
     link = f'href="{re.escape(str(escape(recipe["source_url"])))}"\\s+target="_blank"'
     assert re.search(link, page)
+
+
+def test_pages_never_print_unknown_as_a_cooking_time(auth_client, client):
+    untimed = next(recipe for recipe in RECIPES if recipe["cook_time"] == "unknown")
+    searched = auth_client.post(
+        "/recipes/search",
+        json={"ingredients": untimed["ingredients"][:2], "show_all": True},
+    ).get_json()["results"]
+    landing = client.get(
+        "/search", query_string={"ingredients": ",".join(untimed["ingredients"][:2])}
+    ).get_json()["results"]
+    assert "unknown" not in {recipe["cook_time"] for recipe in searched + landing}
+    page = auth_client.get(f"/recipes/{untimed['id']}").get_data(as_text=True)
+    assert "<span>unknown</span>" not in page

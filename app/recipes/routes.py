@@ -14,6 +14,7 @@ from app.recipes.search import (
     _RECIPE_ID_TO_IDX,
     find_recipes,
     score_recipe,
+    shown_cook_time,
     sort_recipes,
 )
 
@@ -181,7 +182,7 @@ def detail(recipe_id: str):
     scored_recipe = score_recipe(recipe, recipe_idx, user_ingredients)
 
     if not scored_recipe:
-        scored_recipe = recipe
+        scored_recipe = {**recipe, "cook_time": shown_cook_time(recipe)}
 
     skipped_ids, made_ids = _skipped_and_made_recipe_ids(current_user.id)
 
