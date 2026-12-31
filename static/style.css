@@ -222,37 +222,6 @@ nav.container {
   background: none;
 }
 
-/* Mobile: log-out icon button in top bar */
-.nav-logout-icon-form {
-  display: none;
-  margin: 0;
-}
-.nav-logout-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--r-full);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  color: var(--brand-muted);
-  background: none;
-  border: none;
-  cursor: pointer;
-  transition:
-    color 0.15s,
-    background 0.15s;
-  font-family: inherit;
-  flex-shrink: 0;
-}
-.nav-logout-icon:hover {
-  color: var(--brand);
-  background: var(--brand-tint);
-}
-.nav-logout-icon svg {
-  width: 20px;
-  height: 20px;
-}
-
 /* Mobile bottom tab bar */
 .tabbar {
   display: none;
@@ -269,7 +238,7 @@ nav.container {
     background: #fff;
     border-top: 1px solid var(--brand-faint);
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     height: 64px;
     padding-bottom: env(safe-area-inset-bottom, 0);
     z-index: 100;
@@ -306,16 +275,6 @@ nav.container {
 }
 .tab--active {
   color: var(--brand);
-}
-.tab--logout {
-  width: 100%;
-  height: 100%;
-  font-family: inherit;
-  background: none;
-  border: none;
-  box-shadow: none;
-  margin: 0;
-  padding: 0;
 }
 .tab--add {
   color: var(--brand);
