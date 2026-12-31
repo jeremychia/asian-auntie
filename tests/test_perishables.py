@@ -1,6 +1,7 @@
 """Tests for perishables (pantry) routes: dashboard, add, edit, remove items."""
 
 import json
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -478,6 +479,26 @@ def test_group_detail_reserve_has_quantity_selector(auth_client, item_group):
     # All four quantity options must be present
     for val in [b"full", b"three_quarters", b"half", b"nearly_gone"]:
         assert val in r.data
+
+
+def test_group_page_returns_to_itself_when_the_name_has_a_hash(auth_client, db, user):
+    batches = [
+        Item(
+            user_id=user.id, name="Kaya #2", item_type="other", expiry_date=date.today()
+        )
+        for _ in range(2)
+    ]
+    db.session.add_all(batches)
+    db.session.commit()
+
+    page = auth_client.get("/items/group/Kaya%20%232").get_data(as_text=True)
+    next_path = re.search(r'name="next" value="([^"]+)"', page).group(1)
+    r = auth_client.post(
+        f"/items/{batches[0].id}/quantity",
+        data={"quantity_state": "half", "next": next_path},
+        follow_redirects=True,
+    )
+    assert r.status_code == 200
 
 
 def test_group_detail_quantity_state_update(auth_client, db, item_group):
