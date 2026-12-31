@@ -167,6 +167,21 @@ def test_parse_cook_time_hours_only():
     assert parse_cook_time("2 hours") == 120
 
 
+def test_parse_cook_time_reads_the_pipelines_short_hours():
+    assert parse_cook_time("2h") == 120
+    assert parse_cook_time("1h 30min") == 90
+
+
+def test_every_recipe_time_is_readable_or_marked_unknown():
+    unreadable = [
+        recipe["cook_time"]
+        for recipe in RECIPES
+        if recipe["cook_time"] != "unknown"
+        and parse_cook_time(recipe["cook_time"]) is None
+    ]
+    assert unreadable == []
+
+
 def test_parse_cook_time_invalid():
     assert parse_cook_time("quick") is None
     assert parse_cook_time("") is None

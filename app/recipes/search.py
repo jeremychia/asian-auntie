@@ -19,11 +19,12 @@ def parse_cook_time(cook_time_str: str) -> int | None:
     cook_time_str = cook_time_str.lower().strip()
     total_minutes = 0
 
-    hours_match = re.search(r"(\d+)\s*(?:hour|hr)", cook_time_str)
+    # the pipeline writes "1h 30min"; hand-entered recipes say "1 hour 30 min"
+    hours_match = re.search(r"(\d+)\s*h(?:ours?|rs?)?\b", cook_time_str)
     if hours_match:
         total_minutes += int(hours_match.group(1)) * 60
 
-    mins_match = re.search(r"(\d+)\s*(?:min|minute)", cook_time_str)
+    mins_match = re.search(r"(\d+)\s*min", cook_time_str)
     if mins_match:
         total_minutes += int(mins_match.group(1))
 
