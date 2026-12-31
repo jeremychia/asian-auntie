@@ -283,3 +283,16 @@ MANAGE-012:
     - GCS object deletion is best-effort (silent warning log on failure; DB record still deleted)
     - Camera fallback: if getUserMedia fails, immediately triggers file picker
     - No migration required — ItemPhoto model already has all needed columns
+
+MANAGE-013:
+  title: Reminder schedule on the free hosting plan
+  status: locked
+  decision: Keep the in-app job at 19:00 UTC — no outside service wakes the app to send reminders
+  rationale: |
+    Render's free plan puts the app to sleep after 15 minutes without a visit (https://render.com/docs/free).
+    The reminder job runs inside the app, so it sends only when someone used the app shortly before 19:00 UTC.
+    On most evenings no reminders go out. This is accepted for now.
+  mitigations:
+    - Expiring items still sit at the top of the dashboard, so nothing is lost when a reminder is missed
+    - Revisit when moving to a paid plan, or when reminders start to matter to users
+    - An outside scheduler (for example a GitHub Actions cron job calling the app) would make reminders reliable
