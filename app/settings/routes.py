@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from flask import flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, logout_user
 
+from app.domain.dates import TIME_ZONES
 from app.domain.locations import DEFAULT_LOCATIONS, user_locations
 from app.extensions import db
 from app.models import (
@@ -78,6 +79,17 @@ def save_expired_items():
     if days < 0 or days > 90:
         return jsonify({"error": "days must be between 0 and 90"}), 400
     current_user.expired_items_days = days
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@settings_bp.route("/settings/time-zone", methods=["POST"])
+@login_required
+def save_time_zone():
+    time_zone = (request.get_json(silent=True) or {}).get("time_zone")
+    if time_zone not in TIME_ZONES:
+        return jsonify({"error": "unknown time zone"}), 400
+    current_user.time_zone = time_zone
     db.session.commit()
     return jsonify({"ok": True})
 

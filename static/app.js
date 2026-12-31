@@ -33,6 +33,17 @@ window.Auntie = (() => {
     return subscription;
   }
 
+  // the server counts expiry days in this zone; the tag is only on pages for a logged-in user
+  const savedTimeZone = meta("time-zone");
+  const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (savedTimeZone && browserTimeZone && savedTimeZone.content !== browserTimeZone) {
+    fetch("/settings/time-zone", {
+      method: "POST",
+      headers: csrfHeaders(),
+      body: JSON.stringify({ time_zone: browserTimeZone }),
+    }).catch(() => {});
+  }
+
   // the key is only on pages for a logged-in user
   if (meta("vapid-public-key") && "serviceWorker" in navigator) {
     navigator.serviceWorker

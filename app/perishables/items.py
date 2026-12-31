@@ -2,7 +2,7 @@
 
 import json
 from collections import defaultdict, OrderedDict
-from datetime import datetime, timezone, date
+from datetime import datetime, timezone
 from flask import (
     abort,
     render_template,
@@ -43,7 +43,7 @@ def dashboard():
         .order_by(Item.expiry_date.asc())
         .all()
     )
-    today = date.today()
+    today = current_user.today()
 
     # raw_items is sorted by expiry, so each group's first item expires soonest
     groups: dict = defaultdict(list)
@@ -105,7 +105,7 @@ def dashboard():
 @perishables_bp.route("/items/group/<path:group_key>")
 @login_required
 def group_detail(group_key):
-    today = date.today()
+    today = current_user.today()
     candidates = (
         Item.query.filter(
             Item.user_id == current_user.id,
@@ -154,7 +154,7 @@ def _parse_tags(labels_tags_json: str | None) -> list[str]:
 @login_required
 def item_detail(item_id):
     item = Item.owned_or_404(item_id, current_user.id)
-    today = date.today()
+    today = current_user.today()
     return render_template(
         "perishables/item_detail.html",
         item=item,
@@ -170,7 +170,7 @@ def item_detail(item_id):
 @login_required
 def edit_item(item_id):
     item = Item.owned_or_404(item_id, current_user.id)
-    today = date.today()
+    today = current_user.today()
     return render_template(
         "perishables/item_detail.html",
         item=item,
@@ -324,7 +324,7 @@ def remove_item(item_id):
     if reason not in REMOVAL_REASONS - {"used"}:
         reason = "unwanted"
     item_name = item.name
-    today = date.today()
+    today = current_user.today()
     days_overdue = (today - item.expiry_date).days if item.expiry_date < today else None
     item.remove(reason)
     db.session.commit()
@@ -344,7 +344,7 @@ def remove_item(item_id):
 @perishables_bp.route("/items/remove-expired", methods=["POST"])
 @login_required
 def remove_expired():
-    today = date.today()
+    today = current_user.today()
     expired = (
         Item.query.filter_by(user_id=current_user.id)
         .filter(Item.removed_at.is_(None))
