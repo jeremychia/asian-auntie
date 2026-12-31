@@ -791,7 +791,17 @@ def test_barcode_confirm_shows_the_stored_photo(auth_client, user):
     assert f"/uploads/users/{user.id}/abc_front.jpg".encode() in r.data
 
 
-def test_photo_step_fills_the_confirm_card_from_recognition(auth_client, monkeypatch):
+@pytest.mark.parametrize(
+    "name, confidence, heading",
+    [
+        ("Fish sauce", 0.9, "Does this look right?"),
+        # nothing was read, so the page must not claim it filled anything in
+        (None, 0.0, "Add the details"),
+    ],
+)
+def test_photo_step_fills_the_confirm_card_from_recognition(
+    auth_client, monkeypatch, name, confidence, heading
+):
     import io
 
     from PIL import Image
@@ -803,9 +813,9 @@ def test_photo_step_fills_the_confirm_card_from_recognition(auth_client, monkeyp
         add,
         "recognize_items_multi",
         lambda photos: RecognitionResult(
-            name="Fish sauce",
+            name=name,
             item_type="condiment",
-            confidence=0.9,
+            confidence=confidence,
             shelf_life_days=None,
             printed_expiry_date=None,
             cache_hit=False,
@@ -822,7 +832,8 @@ def test_photo_step_fills_the_confirm_card_from_recognition(auth_client, monkeyp
     )
 
     assert r.status_code == 200
-    assert b'value="Fish sauce"' in r.data
+    assert heading in r.get_data(as_text=True)
+    assert (b'value="Fish sauce"' in r.data) == (name is not None)
 
 
 def test_audit_counts_a_single_item_in_the_singular(auth_client, item):
