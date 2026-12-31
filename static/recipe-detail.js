@@ -10,20 +10,6 @@ const RECIPE = JSON.parse(document.getElementById('recipe-data').textContent);
   }
 })();
 
-function trackClick(id, url) {
-  fetch(`/recipes/${encodeURIComponent(id)}/click`, {
-    method: 'POST',
-    headers: window.Auntie.csrfHeaders(),
-    keepalive: true,
-  }).then(() => {
-    window.open(url, '_blank');
-  }).catch(() => {
-    window.open(url, '_blank');
-  });
-  return false;
-}
-
-
 (function () {
   const SKIPPED = new Set(RECIPE.skipped);
 
@@ -44,9 +30,13 @@ function trackClick(id, url) {
   // Track external link clicks
   const recipeLink = document.getElementById('recipe-link');
   if (recipeLink) {
-    recipeLink.addEventListener('click', (e) => {
-      e.preventDefault();
-      trackClick(recipeId, recipeLink.dataset.url);
+    // the link opens the tab itself: safari blocks a tab opened after waiting on a request
+    recipeLink.addEventListener('click', () => {
+      fetch(`/recipes/${encodeURIComponent(recipeId)}/click`, {
+        method: 'POST',
+        headers: window.Auntie.csrfHeaders(),
+        keepalive: true,
+      }).catch(() => {});
     });
   }
 
