@@ -213,16 +213,19 @@
   <span class="add-stepper__line"></span>
   <span class="add-stepper__pill add-stepper__pill--active">2 · Review</span>
 </div>
+{% if source == 'photo' and confidence < 0.6 %}
+<h1 class="add-title">Add the details</h1>
+<p class="add-sub">We couldn't read the label clearly, so please fill in the fields below.</p>
+{% else %}
 <h1 class="add-title">Does this look right?</h1>
 <p class="add-sub">{% if source == 'photo' %}We've filled in what we could read — tap any field to fix it.{% else %}Check the details below and make any changes.{% endif %}</p>
+{% endif %}
 {% if source == 'photo' %}
   {% if confidence >= 0.6 %}
   <p class="add-ai-note add-ai-note--ok">
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5z"/></svg>
     AI recognised the label
   </p>
-  {% else %}
-  <p class="add-ai-note add-ai-note--warn">Couldn't read the label clearly — please check the fields below.</p>
   {% endif %}
 {% endif %}
 
