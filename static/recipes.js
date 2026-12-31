@@ -282,17 +282,27 @@ const RECIPES = JSON.parse(document.getElementById('recipes-data').textContent);
 
   // ── Filters ──────────────────────────────────────────────────
   if (sortFilter) sortFilter.addEventListener('change', () => { currentSort = sortFilter.value; markDirty(); });
-  if (websiteFilter) websiteFilter.addEventListener('change', () => { currentWebsite = websiteFilter.value; markDirty(); });
+  if (websiteFilter) websiteFilter.addEventListener('change', () => { currentWebsite = websiteFilter.value; describeFilters(); markDirty(); });
+
+  // the cuisines chosen at sign-up filter every search, so name them while the options are closed
+  const optionsSummary = document.querySelector('#options-details > summary');
+  function describeFilters() {
+    if (!optionsSummary) return;
+    const active = [...currentCuisines, ...(currentWebsite ? [currentWebsite] : [])];
+    optionsSummary.textContent = active.length ? `Options · only ${active.join(', ')}` : 'Options';
+  }
   if (titleFilter) titleFilter.addEventListener('input', () => { currentTitle = titleFilter.value.trim(); markDirty(); });
 
   // Cuisine chips — read initial state from server-rendered checkboxes
   currentCuisines = [...document.querySelectorAll('#cuisine-chips .rf-cuisine-chip input:checked')].map(el => el.value);
+  describeFilters();
   document.querySelectorAll('#cuisine-chips .rf-cuisine-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       const cb = chip.querySelector('input');
       cb.checked = !cb.checked;
       chip.classList.toggle('rf-cuisine-chip--on', cb.checked);
       currentCuisines = [...document.querySelectorAll('#cuisine-chips .rf-cuisine-chip input:checked')].map(el => el.value);
+      describeFilters();
       markDirty();
       fetch('/settings/cuisine-prefs', {
         method: 'POST',
