@@ -339,7 +339,7 @@
     {% if not has_enrichment %}
     <li class="ing-row">
       <span class="id-row__label">Source</span>
-      <span class="id-row__value">Manual · <a href="{{ url_for('perishables.edit_item', item_id=item.id) }}" class="id-meta-link">Add product details</a></span>
+      <span class="id-row__value"><span>Manual · <a href="{{ url_for('perishables.edit_item', item_id=item.id) }}" class="id-meta-link">Add product details</a></span></span>
     </li>
     {% endif %}
   </ul>
