@@ -792,6 +792,11 @@ def test_photo_step_fills_the_confirm_card_from_recognition(auth_client, monkeyp
     assert b'value="Fish sauce"' in r.data
 
 
+def test_audit_counts_a_single_item_in_the_singular(auth_client, item):
+    page = auth_client.get("/audit").get_data(as_text=True)
+    assert "See all 1 item at once" in page
+
+
 def test_audit_leaves_an_item_removed_elsewhere_unchanged(auth_client, db, user):
     item = Item(
         user_id=user.id,
