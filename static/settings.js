@@ -142,7 +142,7 @@ document.getElementById('save-btn').addEventListener('click', async () => {
   });
 
   if (!('Notification' in window)) {
-    updateStatus(true);
+    updateStatus(false);
     return;
   }
   const permission = await Notification.requestPermission();

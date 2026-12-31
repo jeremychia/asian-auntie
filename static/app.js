@@ -24,11 +24,12 @@ window.Auntie = (() => {
         applicationServerKey: urlBase64ToUint8Array(meta("vapid-public-key").content),
       });
     }
-    await fetch("/notifications/subscribe", {
+    const response = await fetch("/notifications/subscribe", {
       method: "POST",
       headers: csrfHeaders(),
       body: JSON.stringify({ subscription: subscription.toJSON() }),
     });
+    if (!response.ok) throw new Error("the server did not save the subscription");
     return subscription;
   }
 
