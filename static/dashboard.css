@@ -221,10 +221,10 @@ select.sort-select:focus {
   background: rgba(255, 255, 255, 0.15);
 }
 
-/* phones: sit above the 64px tab bar, and use the width for the whole message */
+/* phones: sit above the tab bar, and use the width for the whole message */
 @media (max-width: 599px) {
   .undo-toast {
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--s-3));
+    bottom: calc(var(--tabbar-height) + var(--s-3));
     width: calc(100% - 2 * var(--s-4));
     white-space: normal;
   }
