@@ -260,14 +260,14 @@
 
   {% else %}
 
-  {# ── Meta subtitle (brand · quantity · location) ───────────────── #}
+  {# ── Meta subtitle (brand · quantity) ──────────────────────────── #}
+  {% if item.brands or item.quantity %}
   <div class="rd-meta" style="margin-bottom:var(--s-3)">
     {% if item.brands %}{{ item.brands }}{% endif %}
     {% if item.brands and item.quantity %}<span class="rd-meta-dot">·</span>{% endif %}
     {% if item.quantity %}{{ item.quantity }}{% endif %}
-    {% if (item.brands or item.quantity) and item.location %}<span class="rd-meta-dot">·</span>{% endif %}
-    {% if item.location %}{{ item.location | capitalize }}{% endif %}
   </div>
+  {% endif %}
 
   {# ── Tags ──────────────────────────────────────────────────────── #}
   {% if tags %}
