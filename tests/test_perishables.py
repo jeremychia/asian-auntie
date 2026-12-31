@@ -1,10 +1,11 @@
 """Tests for perishables (pantry) routes: dashboard, add, edit, remove items."""
 
+import json
 from datetime import date, timedelta
 
 import pytest
 
-from app.models import Item, ItemPhoto
+from app.models import Item, ItemPhoto, User
 from app.extensions import db as _db
 
 
@@ -272,6 +273,16 @@ def test_update_item_type(auth_client, db, item):
 def test_edit_item_page_loads(auth_client, item):
     r = auth_client.get(f"/items/{item.id}/edit")
     assert r.status_code == 200
+
+
+def test_edit_page_offers_the_users_own_locations(auth_client, db, user, item):
+    live = db.session.get(User, user.id)
+    live.custom_locations = json.dumps(["Wine Cellar"])
+    db.session.commit()
+
+    r = auth_client.get(f"/items/{item.id}/edit")
+    assert b'<option value="Wine Cellar">' in r.data
+    assert b'<option value="Fridge">' not in r.data
 
 
 def test_update_item_name_and_expiry(auth_client, db, item):

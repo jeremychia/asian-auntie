@@ -185,11 +185,9 @@
                maxlength="{{ limits.location }}"
                class="inline-edit__select"/>
         <datalist id="location-options">
-          <option value="Fridge">
-          <option value="Freezer">
-          <option value="Pantry">
-          <option value="Cupboard">
-          <option value="Counter">
+          {% for location in user_locations %}
+          <option value="{{ location }}">
+          {% endfor %}
         </datalist>
       </span>
     </li>

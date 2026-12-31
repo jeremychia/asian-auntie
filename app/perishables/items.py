@@ -177,6 +177,7 @@ def edit_item(item_id):
         today=today,
         is_editing=True,
         pantry_items_list=PANTRY_ITEMS,
+        user_locations=user_locations(current_user),
         next_url=request.args.get("next"),
         tags=_parse_tags(item.labels_tags),
         limits=ITEM_TEXT_LIMITS,
