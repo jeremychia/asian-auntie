@@ -557,6 +557,24 @@ nav.container {
   text-align: center;
   padding: 4rem 1rem;
 }
+.empty-state__icon {
+  font-size: 3rem;
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.empty-state__title {
+  font-size: var(--font-lg);
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 0.5rem;
+}
+
+.empty-state__body {
+  font-size: var(--font-secondary);
+  color: var(--text-muted);
+  margin: 0 0 1.75rem;
+}
 
 /* ═══════════════════════════════════════════════════
    Item detail

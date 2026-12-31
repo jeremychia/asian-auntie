@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} — Asian Auntie{% endblock %}
+{% block content %}
+<div class="content">
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true">🥢</span>
+    <h1 class="empty-state__title">{{ heading }}</h1>
+    <p class="empty-state__body">{{ message }}</p>
+    {% if current_user.is_authenticated %}
+    <a href="{{ url_for('perishables.dashboard') }}" class="btn btn-primary">Back to your pantry</a>
+    {% else %}
+    <a href="{{ url_for('main.landing') }}" class="btn btn-primary">Go to the home page</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

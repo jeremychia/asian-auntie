@@ -81,3 +81,15 @@ def test_every_migration_has_its_own_revision_id():
         for path in versions.glob("*.py")
     )
     assert [revision for revision, count in ids.items() if count > 1] == []
+
+
+def test_a_missing_page_leads_back_into_the_app(auth_client, client):
+    page = auth_client.get("/items/99999")
+    assert page.status_code == 404
+    assert 'href="/dashboard"' in page.get_data(as_text=True)
+
+
+def test_a_missing_api_route_answers_in_json(client):
+    response = client.get("/api/v1/no-such-thing")
+    assert response.status_code == 404
+    assert response.is_json
