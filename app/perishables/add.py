@@ -40,7 +40,7 @@ def barcode_lookup():
     data = request.get_json(silent=True) or {}
     barcode = str(data.get("barcode", "")).strip()
 
-    if not barcode.isdigit() or not (8 <= len(barcode) <= 14):
+    if not barcode.isdecimal() or not (8 <= len(barcode) <= 14):
         return jsonify({"error": "Invalid barcode"}), 400
 
     product = off.lookup_product(barcode)
@@ -91,7 +91,7 @@ def barcode_lookup():
     nova_group_raw = product.get("nova_group")
     nova_group = (
         int(nova_group_raw)
-        if nova_group_raw is not None and str(nova_group_raw).isdigit()
+        if nova_group_raw is not None and str(nova_group_raw).isdecimal()
         else None
     )
     ecoscore_grade = (product.get("ecoscore_grade") or "").lower()[:1] or None

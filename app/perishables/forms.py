@@ -302,7 +302,10 @@ class AddItemForm(ItemFieldsForm):
     labels_tags = HiddenField()  # JSON list
     product_data_source = HiddenField()  # "off" or "ocr"
     off_nutriscore_score = HiddenField()
-    off_ecoscore_grade = HiddenField()
+    # the column holds one letter, as the barcode lookup sends it
+    off_ecoscore_grade = HiddenField(
+        filters=[lambda value: (value or "").strip().lower()[:1]]
+    )
     off_ecoscore_score = HiddenField()
     off_categories_tags = HiddenField()  # JSON list
     off_allergens_tags = HiddenField()  # JSON list

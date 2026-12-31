@@ -153,7 +153,7 @@ def audit_commit():
         # a repeat for a card already done, such as a double tap, leaves the current card
         return redirect(url_for("perishables.audit", zone=zone))
 
-    if action != "skip" and item_id_str.isdigit():
+    if action != "skip" and item_id_str.isdecimal():
         item = Item.query.filter_by(
             id=int(item_id_str), user_id=current_user.id
         ).first_or_404()
@@ -186,7 +186,7 @@ def _batch_choices(form):
     for key, value in form.items():
         item_id = key.removeprefix("action_")
         action = value.strip()
-        if item_id == key or not item_id.isdigit() or action not in BATCH_ACTIONS:
+        if item_id == key or not item_id.isdecimal() or action not in BATCH_ACTIONS:
             continue
         item = Item.query.filter_by(id=int(item_id), user_id=current_user.id).first()
         if item is not None and item.removed_at is None:
