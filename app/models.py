@@ -71,7 +71,7 @@ class Item(db.Model):
     item_type = db.Column(
         db.String(32),
         nullable=False,
-        default="unknown",
+        default="other",
         # valid values: app/domain/items.py ITEM_TYPES
     )
     expiry_date = db.Column(db.Date, nullable=False)

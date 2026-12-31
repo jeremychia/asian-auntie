@@ -1,5 +1,4 @@
 ITEM_TYPES = [
-    ("unknown", "Unknown"),
     ("sauce", "Sauce"),
     ("oil", "Oil"),
     ("spice", "Spice"),

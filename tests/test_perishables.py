@@ -1170,3 +1170,9 @@ def test_detail_pages_name_the_location_once_in_the_header(auth_client, db, item
     assert r.status_code == 200
     # once beside the type under the name, once in the details list
     assert r.data.count(b"Spice rack") == 2
+
+
+def test_a_new_item_starts_as_other_rather_than_unknown(auth_client):
+    page = auth_client.get("/items/add?skip=1").get_data(as_text=True)
+    assert '<option selected value="other">' in page
+    assert 'value="unknown"' not in page
