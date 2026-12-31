@@ -1159,3 +1159,14 @@ def test_edit_page_ingredient_follows_the_name_unless_the_user_picks_one(
     )
     db.session.refresh(item)
     assert item.standard_name == (expected or normalize_ingredient(name))
+
+
+@pytest.mark.parametrize("page", ["item", "group"])
+def test_detail_pages_name_the_location_once_in_the_header(auth_client, db, item, page):
+    item.location = "spice rack"
+    db.session.commit()
+    url = f"/items/{item.id}" if page == "item" else "/items/group/Light soy sauce"
+    r = auth_client.get(url)
+    assert r.status_code == 200
+    # once beside the type under the name, once in the details list
+    assert r.data.count(b"Spice rack") == 2
