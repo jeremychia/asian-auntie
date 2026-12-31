@@ -1,7 +1,8 @@
 import os
 import time
-from flask import Flask, g, request
+from flask import Flask, g, jsonify, render_template, request
 from flask_login import current_user
+from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import get_config
@@ -12,6 +13,17 @@ logger = get_logger(__name__)
 
 # settings stays open so a user can still delete an account they never finished setting up
 PAGES_AFTER_ONBOARDING = {"perishables", "recipes", "photos"}
+
+ERROR_PAGES = {
+    400: (
+        "That didn't go through",
+        "The page may have been open too long. Go back, reload it and try again.",
+    ),
+    403: ("That isn't yours", "It belongs to another account."),
+    404: ("We couldn't find that", "It may have been removed, or the link is wrong."),
+    429: ("Too many tries", "Wait a minute, then try again."),
+    500: ("Something went wrong on our side", "Try again in a moment."),
+}
 
 
 def create_app():
@@ -110,6 +122,22 @@ def create_app():
             and not current_user.onboarding_done
         ):
             return redirect(url_for("onboarding.index"))
+
+    # the api answers in json; a person gets a page that leads back into the app
+    @app.errorhandler(HTTPException)
+    def error_page(error):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": error.description}), error.code
+        if error.code not in ERROR_PAGES:
+            logger.warning("error_without_a_page", status=error.code)
+            return error
+        if error.code == 500:
+            db.session.rollback()
+        heading, message = ERROR_PAGES[error.code]
+        return (
+            render_template("error.html", heading=heading, message=message),
+            error.code,
+        )
 
     @app.after_request
     def after_request(response):
